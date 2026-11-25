@@ -1,0 +1,148 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="saes-abc" name="Vista funcional A–D">
+    <mxGraphModel dx="1704" dy="895" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1750" pageHeight="740" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=left;fontColor=#152B44;fontSize=30;" value="&lt;b&gt;Diagrama funcional&lt;/b&gt;" vertex="1">
+          <mxGeometry height="45" width="1450" x="40" y="29" as="geometry" />
+        </mxCell>
+        <mxCell id="sub" parent="1" style="text;html=1;align=left;fontColor=#152B44;fontSize=17;" value="Sistema de Gestión Escolar" vertex="1">
+          <mxGeometry height="30" width="1450" x="40" y="77" as="geometry" />
+        </mxCell>
+        <mxCell id="col0" parent="1" style="html=1;verticalAlign=top;spacingTop=16;fontSize=17;fillColor=#F4F8FC;strokeColor=#A9BACA;fontColor=#152B44;" value="&lt;b&gt;A · Acceso y datos del alumno&lt;/b&gt;" vertex="1">
+          <mxGeometry height="535" width="390" x="135" y="125" as="geometry" />
+        </mxCell>
+        <mxCell id="col1" parent="1" style="html=1;verticalAlign=top;spacingTop=16;fontSize=17;fillColor=#F4F8FC;strokeColor=#A9BACA;fontColor=#152B44;" value="&lt;b&gt;B · Preparación de la oferta&lt;/b&gt;" vertex="1">
+          <mxGeometry height="535" width="390" x="525" y="125" as="geometry" />
+        </mxCell>
+        <mxCell id="col2" parent="1" style="html=1;verticalAlign=top;spacingTop=16;fontSize=17;fillColor=#F4F8FC;strokeColor=#A9BACA;fontColor=#152B44;" value="&lt;b&gt;C · Inscripción&lt;/b&gt;" vertex="1">
+          <mxGeometry height="535" width="390" x="915" y="125" as="geometry" />
+        </mxCell>
+        <mxCell id="col3" parent="1" style="html=1;verticalAlign=top;spacingTop=16;fontSize=17;fillColor=#F4F8FC;strokeColor=#A9BACA;fontColor=#152B44;" value="&lt;b&gt;D · Evaluación&lt;/b&gt;" vertex="1">
+          <mxGeometry height="535" width="390" x="1305" y="125" as="geometry" />
+        </mxCell>
+        <mxCell id="u" parent="1" style="shape=umlActor;html=1;verticalLabelPosition=bottom;verticalAlign=top;" value="Usuarios" vertex="1">
+          <mxGeometry height="68" width="62" x="38" y="212" as="geometry" />
+        </mxCell>
+        <mxCell id="g1" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=left;spacingLeft=16;fontSize=15;strokeWidth=2;fillColor=#D7E7F8;strokeColor=#6385A7;fontColor=#152B44;" value="&lt;b&gt;GC-1 · Identidad y acceso&lt;/b&gt;&lt;br&gt;&lt;br&gt;Autenticación y sesiones&lt;br&gt;Recuperación de credenciales&lt;br&gt;Roles y permisos en A–D" vertex="1">
+          <mxGeometry height="130" width="280" x="185" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="g2" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=left;spacingLeft=16;fontSize=15;strokeWidth=2;fillColor=#FFFFFF;strokeColor=#6385A7;fontColor=#152B44;" value="&lt;b&gt;GC-2 · Gestión de alumnos&lt;/b&gt;&lt;br&gt;&lt;br&gt;Registro y actualización&lt;br&gt;Expediente escolar&lt;br&gt;Situación administrativa" vertex="1">
+          <mxGeometry height="140" width="280" x="185" y="445" as="geometry" />
+        </mxCell>
+        <mxCell id="g3" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=left;spacingLeft=16;fontSize=15;strokeWidth=2;fillColor=#FFFFFF;strokeColor=#6385A7;fontColor=#152B44;" value="&lt;b&gt;GC-3 · Gestión de docentes&lt;/b&gt;&lt;br&gt;&lt;br&gt;Registro y consultas&lt;br&gt;Asignación y actualización de docentes" vertex="1">
+          <mxGeometry height="110" width="280" x="575" y="180" as="geometry" />
+        </mxCell>
+        <mxCell id="g4" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=left;spacingLeft=16;fontSize=15;strokeWidth=2;fillColor=#FFFFFF;strokeColor=#6385A7;fontColor=#152B44;" value="&lt;b&gt;GC-4 · Oferta académica&lt;/b&gt;&lt;br&gt;&lt;br&gt;Materias y grupos&lt;br&gt;Cupos y horarios" vertex="1">
+          <mxGeometry height="130" width="280" x="575" y="355" as="geometry" />
+        </mxCell>
+        <mxCell id="g5" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=left;spacingLeft=16;fontSize=15;strokeWidth=2;fillColor=#FFFFFF;strokeColor=#6385A7;fontColor=#152B44;" value="&lt;b&gt;GC-5 · Inscripciones y reinscripciones&lt;/b&gt;&lt;br&gt;&lt;br&gt;Inscripción y reinscripción&lt;br&gt;Movimientos académicos&lt;br&gt;Validaciones" vertex="1">
+          <mxGeometry height="130" width="280" x="965" y="355" as="geometry" />
+        </mxCell>
+        <mxCell id="g6" parent="1" style="rounded=1;arcSize=10;html=1;whiteSpace=wrap;align=left;spacingLeft=16;fontSize=15;strokeWidth=2;fillColor=#FFFFFF;strokeColor=#6385A7;fontColor=#152B44;" value="&lt;b&gt;GC-6 · Evaluación y calificaciones&lt;/b&gt;&lt;br&gt;&lt;br&gt;Captura de evaluaciones&lt;br&gt;Consulta de resultados&lt;br&gt;Consolidación académica" vertex="1">
+          <mxGeometry height="130" width="280" x="1355" y="355" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="u" style="edgeStyle=segmentEdgeStyle;rounded=1;html=1;endArrow=block;strokeWidth=2;strokeColor=#46647C;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;" target="g1" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="g3" style="edgeStyle=segmentEdgeStyle;rounded=1;html=1;endArrow=block;strokeWidth=2;strokeColor=#46647C;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="g4" value="Docentes asignados">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="g4" style="edgeStyle=segmentEdgeStyle;rounded=1;html=1;endArrow=block;strokeWidth=2;strokeColor=#46647C;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="g5" value="Oferta y cupos">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-15" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="g5" style="edgeStyle=segmentEdgeStyle;rounded=1;html=1;endArrow=block;strokeWidth=2;strokeColor=#46647C;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" target="g6" value="Inscritos">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-15" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="g4" style="edgeStyle=segmentEdgeStyle;rounded=1;html=1;endArrow=block;strokeWidth=2;strokeColor=#46647C;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0.86;exitY=0;entryX=0.5;entryY=0;" target="g6" value="Materias y grupos">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-12" as="offset" />
+            <Array as="points">
+              <mxPoint x="816" y="325" />
+              <mxPoint x="1495" y="325" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="g2" style="edgeStyle=segmentEdgeStyle;rounded=1;html=1;endArrow=block;strokeWidth=2;strokeColor=#46647C;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.55;entryX=0.5;entryY=1;" target="g5" value="Datos del alumno y situación administrativa">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="14" as="offset" />
+            <Array as="points">
+              <mxPoint x="1105" y="522" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="g6" style="edgeStyle=segmentEdgeStyle;rounded=1;html=1;endArrow=block;strokeWidth=2;strokeColor=#46647C;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=1;" target="g2" value="Calificaciones consolidadas para el expediente">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="14" as="offset" />
+            <Array as="points">
+              <mxPoint x="1495" y="625" />
+              <mxPoint x="325" y="625" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="U4JOtuRiBhVe_RVddX_T-2" edge="1" parent="1" source="g1" style="edgeStyle=segmentEdgeStyle;rounded=1;html=1;endArrow=block;strokeWidth=2;strokeColor=#46647C;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" target="g2" value="Validación de credenciales">
+          <mxGeometry relative="1" x="-0.405" as="geometry">
+            <mxPoint y="14" as="offset" />
+            <mxPoint x="-80" y="397" as="sourcePoint" />
+            <mxPoint x="560" y="360" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="U4JOtuRiBhVe_RVddX_T-3" edge="1" parent="1" style="edgeStyle=segmentEdgeStyle;rounded=1;html=1;endArrow=block;strokeWidth=2;strokeColor=#46647C;fontSize=13;labelBackgroundColor=#FFFFFF;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="g3" value="">
+          <mxGeometry relative="1" x="0.2514" as="geometry">
+            <mxPoint y="14" as="offset" />
+            <Array as="points">
+              <mxPoint x="520" y="380" />
+              <mxPoint x="520" y="235" />
+            </Array>
+            <mxPoint x="325" y="380" as="sourcePoint" />
+            <mxPoint x="485" y="344" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="U4JOtuRiBhVe_RVddX_T-5" edge="1" parent="1" style="edgeStyle=segmentEdgeStyle;rounded=1;html=1;endArrow=block;strokeWidth=2;strokeColor=#46647C;fontSize=13;labelBackgroundColor=#FFFFFF;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="g4" value="">
+          <mxGeometry relative="1" x="-0.2281" as="geometry">
+            <mxPoint y="14" as="offset" />
+            <Array as="points">
+              <mxPoint x="520" y="380" />
+              <mxPoint x="520" y="420" />
+            </Array>
+            <mxPoint x="330" y="380" as="sourcePoint" />
+            <mxPoint x="540" y="380" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="U4JOtuRiBhVe_RVddX_T-6" edge="1" parent="1" style="edgeStyle=segmentEdgeStyle;rounded=1;html=1;endArrow=block;strokeWidth=2;strokeColor=#46647C;fontSize=13;labelBackgroundColor=#FFFFFF;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="g5" value="">
+          <mxGeometry relative="1" x="-0.7582" as="geometry">
+            <mxPoint y="14" as="offset" />
+            <Array as="points">
+              <mxPoint x="530" y="380" />
+              <mxPoint x="530" y="300" />
+              <mxPoint x="1105" y="300" />
+            </Array>
+            <mxPoint x="330" y="380" as="sourcePoint" />
+            <mxPoint x="540" y="380" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="U4JOtuRiBhVe_RVddX_T-7" edge="1" parent="1" style="edgeStyle=segmentEdgeStyle;rounded=1;html=1;endArrow=block;strokeWidth=2;strokeColor=#46647C;fontSize=13;labelBackgroundColor=#FFFFFF;entryX=0.25;entryY=1;entryDx=0;entryDy=0;" target="g6" value="">
+          <mxGeometry relative="1" x="-0.8417" as="geometry">
+            <mxPoint y="14" as="offset" />
+            <Array as="points">
+              <mxPoint x="530" y="380" />
+              <mxPoint x="530" y="580" />
+              <mxPoint x="1425" y="580" />
+            </Array>
+            <mxPoint x="330" y="380" as="sourcePoint" />
+            <mxPoint x="540" y="380" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
