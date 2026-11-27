@@ -1,0 +1,154 @@
+
+@startuml
+title GC-6: Evaluacion y Calificaciones
+
+autonumber
+skinparam responseMessageBelowArrow true
+
+actor "Profesor" as Prof
+actor "Gestion Escolar" as Gestion
+actor "Alumno" as Alum
+
+participant "Sistema de Gestion Escolar" as SGE
+participant "Modulo de Evaluaciones" as ModEval
+participant "Modulo de Calificaciones" as ModCal
+participant "Modulo de Consolidacion" as ModCon
+database "Base de Datos" as DB
+
+== Captura de evaluaciones ==
+
+Prof -> SGE : Iniciar sesion
+SGE -> DB : Validar credenciales
+DB --> SGE : Usuario y permisos
+
+alt Credenciales validas
+    SGE --> Prof : Acceso al sistema
+    Prof -> SGE : Seleccionar grupo, materia y periodo
+    SGE -> ModEval : Solicitar evaluaciones del curso
+    ModEval -> DB : Consultar evaluaciones configuradas
+    DB --> ModEval : Evaluaciones registradas
+    ModEval --> SGE : Mostrar evaluaciones
+    SGE --> Prof : Mostrar lista de evaluaciones
+
+    Prof -> SGE : Seleccionar evaluacion
+    SGE -> ModEval : Consultar alumnos del grupo
+    ModEval -> DB : Obtener lista de alumnos
+    DB --> ModEval : Lista de alumnos
+    ModEval --> SGE : Mostrar alumnos
+    SGE --> Prof : Mostrar lista para captura
+
+    loop Por cada alumno
+        Prof -> SGE : Capturar calificacion
+        SGE -> ModCal : Validar calificacion
+
+        alt Calificacion valida
+            ModCal -> DB : Guardar calificacion
+            DB --> ModCal : Registro guardado
+            ModCal --> SGE : Confirmar registro
+            SGE --> Prof : Calificacion registrada
+        else Calificacion incorrecta
+            ModCal --> SGE : Notificar error
+            SGE --> Prof : Solicitar correccion
+        end
+    end
+
+    == Correccion de calificaciones registradas ==
+
+    Prof -> SGE : Solicitar correccion de calificacion
+    SGE -> ModCal : Consultar calificacion registrada
+    ModCal -> DB : Buscar calificacion del alumno
+    DB --> ModCal : Devolver calificacion actual
+    ModCal --> SGE : Mostrar calificacion registrada
+    SGE --> Prof : Mostrar calificacion actual
+
+    Prof -> SGE : Enviar nueva calificacion y motivo
+    SGE -> ModCal : Validar solicitud de correccion
+    ModCal -> DB : Consultar estado del acta
+    DB --> ModCal : Devolver estado del acta
+
+    alt Acta abierta
+        ModCal -> ModCal : Validar nueva calificacion
+
+        alt Calificacion valida
+            ModCal -> DB : Actualizar calificacion registrada
+            DB --> ModCal : Confirmar actualizacion
+            ModCal --> SGE : Correccion realizada
+            SGE --> Prof : Mostrar confirmacion de correccion
+        else Calificacion incorrecta
+            ModCal --> SGE : Notificar error de validacion
+            SGE --> Prof : Solicitar nueva correccion
+        end
+
+    else Acta cerrada
+        ModCal --> SGE : Rechazar modificacion directa
+        SGE --> Prof : Solicitar autorizacion de Gestion Escolar
+
+        Prof -> SGE : Enviar solicitud de autorizacion
+        SGE --> Gestion : Solicitar autorizacion para modificar acta
+        Gestion --> SGE : Autorizar o rechazar correccion
+
+        alt Correccion autorizada
+            SGE -> ModCal : Habilitar correccion
+            ModCal -> DB : Actualizar calificacion
+            DB --> ModCal : Confirmar actualizacion
+            ModCal --> SGE : Correccion realizada
+            SGE --> Prof : Mostrar confirmacion
+        else Correccion rechazada
+            SGE --> Prof : Notificar rechazo de solicitud
+        end
+    end
+
+else Credenciales invalidas
+    SGE --> Prof : Denegar acceso
+end
+
+== Consolidacion academica ==
+
+Gestion -> SGE : Iniciar sesion
+SGE -> DB : Validar credenciales y permisos
+DB --> SGE : Usuario y permisos
+
+alt Credenciales validas
+    SGE --> Gestion : Acceso al sistema
+    Gestion -> SGE : Solicitar consolidacion
+    SGE -> ModCon : Consolidar calificaciones
+    ModCon -> DB : Consultar calificaciones y estado de actas
+    DB --> ModCon : Calificaciones y actas registradas
+
+    alt Actas cerradas
+        ModCon -> ModCon : Calcular promedio y resultado
+        ModCon -> DB : Guardar resultados consolidados
+        DB --> ModCon : Consolidacion guardada
+        ModCon --> SGE : Enviar resultados
+        SGE --> Gestion : Mostrar consolidacion academica
+
+        Gestion -> SGE : Publicar resultados
+        SGE -> DB : Actualizar estado de publicacion
+        DB --> SGE : Publicacion confirmada
+        SGE --> Gestion : Resultados publicados
+    else Actas pendientes o abiertas
+        ModCon --> SGE : Notificar error por actas abiertas
+        SGE --> Gestion : Mostrar error de actas pendientes
+    end
+else Credenciales invalidas
+    SGE --> Gestion : Denegar acceso
+end
+
+== Consulta de resultados ==
+
+Alum -> SGE : Iniciar sesion
+SGE -> DB : Validar credenciales y permisos
+DB --> SGE : Confirmar identidad
+
+alt Credenciales validas
+    Alum -> SGE : Consultar calificaciones
+    SGE -> ModCal : Solicitar resultados del alumno
+    ModCal -> DB : Consultar resultados publicados
+    DB --> ModCal : Calificaciones y promedios
+    ModCal --> SGE : Enviar resultados
+    SGE --> Alum : Mostrar calificaciones y promedio
+else Credenciales invalidas
+    SGE --> Alum : Denegar acceso
+end
+
+@enduml
