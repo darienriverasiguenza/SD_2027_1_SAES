@@ -1,0 +1,144 @@
+
+@startuml
+title GC-3: Gestión de docentes
+
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam ParticipantPadding 25
+
+actor Administrador as A
+boundary "Interfaz de gestión" as I
+control "Sistema" as S
+database "Base de datos" as BD
+
+A -> I: Acceder a gestión de docentes
+I -> S: Solicitar opciones
+S --> I: Devolver opciones disponibles
+I --> A: Mostrar menú de gestión
+
+== Consulta de carga académica ==
+
+A -> I: Seleccionar consultar carga académica
+I -> S: GET /api/docentes/{id}/carga-academica
+S -> BD: Buscar carga académica
+BD --> S: Devolver carga académica
+
+alt Consulta exitosa
+    S --> I: 200 - Carga académica
+    I --> A: Mostrar carga académica
+else Solicitud incorrecta
+    S --> I: 400 - Error de solicitud
+    I --> A: Mostrar error
+else Docente no encontrado
+    S --> I: 404 - No encontrado
+    I --> A: Mostrar error
+end
+
+== Consulta de docentes ==
+
+A -> I: Seleccionar consultar docentes
+I -> S: GET /api/docentes
+S -> BD: Buscar docentes
+BD --> S: Devolver lista de docentes
+
+alt Consulta exitosa
+    S --> I: 200 - Lista de docentes
+    I --> A: Mostrar docentes
+else No autenticado
+    S --> I: 401 - No autenticado
+    I --> A: Solicitar autenticación
+else Sin permisos
+    S --> I: 403 - Acceso denegado
+    I --> A: Mostrar error
+end
+
+== Actualización de docente ==
+
+A -> I: Seleccionar docente
+I --> A: Mostrar datos actuales
+A -> I: Modificar datos del docente
+I -> S: PUT /api/docentes/{id}
+S -> S: Validar información
+S -> BD: Actualizar datos del docente
+
+alt Actualización exitosa
+    BD --> S: Confirmar actualización
+    S --> I: 200 - Docente actualizado
+    I --> A: Mostrar confirmación
+else Datos incorrectos
+    S --> I: 400 - Error de solicitud
+    I --> A: Mostrar error
+else Docente no encontrado
+    S --> I: 404 - No encontrado
+    I --> A: Mostrar error
+end
+
+== Asignación de docente ==
+
+A -> I: Seleccionar asignar docente
+I --> A: Solicitar docente, materia y grupo
+A -> I: Capturar datos de asignación
+I -> S: POST /api/asignaciones
+S -> S: Validar información
+S -> BD: Registrar asignación
+
+alt Asignación exitosa
+    BD --> S: Confirmar registro
+    S --> I: 201 - Asignación creada
+    I --> A: Mostrar confirmación
+else Datos incorrectos
+    S --> I: 400 - Error de solicitud
+    I --> A: Mostrar error
+else Conflicto de asignación
+    S --> I: 409 - Conflicto
+    I --> A: Mostrar error
+end
+
+== Consulta de asignaciones ==
+
+A -> I: Seleccionar consultar asignaciones
+I -> S: GET /api/asignaciones
+S -> BD: Buscar asignaciones
+BD --> S: Devolver lista de asignaciones
+
+alt Consulta exitosa
+    S --> I: 200 - Lista de asignaciones
+    I --> A: Mostrar asignaciones
+else No autenticado
+    S --> I: 401 - No autenticado
+    I --> A: Solicitar autenticación
+else Sin permisos
+    S --> I: 403 - Acceso denegado
+    I --> A: Mostrar error
+end
+
+== Actualización de asignación ==
+
+A -> I: Seleccionar asignación
+I -> S: Consultar información de asignación
+S -> BD: Buscar asignación
+BD --> S: Devolver datos actuales
+S --> I: Mostrar información
+I --> A: Mostrar datos actuales
+
+A -> I: Modificar asignación
+I -> S: PUT /api/asignaciones/{id}
+S -> S: Validar cambios
+S -> BD: Actualizar asignación
+
+alt Actualización exitosa
+    BD --> S: Confirmar modificación
+    S --> I: 200 - Asignación actualizada
+    I --> A: Mostrar confirmación
+else Datos incorrectos
+    S --> I: 400 - Error de solicitud
+    I --> A: Mostrar error
+else Asignación no encontrada
+    S --> I: 404 - No encontrado
+    I --> A: Mostrar error
+else Conflicto de asignación
+    S --> I: 409 - Conflicto
+    I --> A: Mostrar error
+end
+
+@enduml
