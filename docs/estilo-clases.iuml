@@ -1,0 +1,66 @@
+' Estilo común para los diagramas de clases y componentes del SAES.
+' Uso: !include ../estilo-clases.iuml  (justo después de @startuml)
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Helvetica
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 50
+hide empty members
+
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #6C8EBF
+  HeaderBackgroundColor #DAE8FC
+  BackgroundColor<<servicio>> #EAF1FB
+  HeaderBackgroundColor<<servicio>> #DAE8FC
+  BorderColor<<servicio>> #2F5D9E
+  BackgroundColor<<dto>> #FFFFFF
+  HeaderBackgroundColor<<dto>> #F3F5F8
+  BorderColor<<dto>> #9AA5B4
+  BackgroundColor<<dataType>> #FFFBE6
+  BorderColor<<dataType>> #D6B656
+}
+skinparam enum {
+  BackgroundColor #F6F0FB
+  BorderColor #7B4EA8
+}
+skinparam interface {
+  BackgroundColor #EAF1FB
+  BorderColor #2F5D9E
+}
+skinparam package {
+  BorderColor #9AA5B4
+  FontColor #3A4656
+}
+skinparam component {
+  BackgroundColor #DAE8FC
+  BorderColor #2F5D9E
+  BackgroundColor<<pendiente>> #F3F5F8
+  BorderColor<<pendiente>> #9AA5B4
+  FontColor<<pendiente>> #66717F
+}
+skinparam database {
+  BackgroundColor #D5E8D4
+  BorderColor #82B366
+}
+skinparam node {
+  BackgroundColor #FFFFFF
+  BorderColor #9AA5B4
+}
+skinparam cloud {
+  BackgroundColor #FCFCFD
+  BorderColor #A66A00
+}
+skinparam note {
+  BackgroundColor #FFFBE6
+  BorderColor #D6B656
+}
+skinparam arrow {
+  Color #4A5868
+  FontColor #3A4656
+  FontSize 10
+}

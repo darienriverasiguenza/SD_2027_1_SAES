@@ -1,0 +1,105 @@
+@startuml
+' Archivo generado por scripts/generar_diagramas_clases.js — no editar a mano.
+!include ../estilo-clases.iuml
+
+title Mapa de servicios SAES · Diagrama de clases (vista general)\n<size:11>Una interfaz por grupo de capacidades · métodos = operaciones del contrato /api/v1</size>
+
+package "Tipos comunes" <<Rectangle>> {
+  class Error <<dto>> {
+    codigo: String
+    mensaje: String
+    campos: List<CampoError>
+  }
+  class CampoError <<dto>> {
+    campo: String
+    mensaje: String
+  }
+  class Boleta <<dataType>> {
+    String /^\d{10}$/
+  }
+  class Periodo <<dataType>> {
+    String AAAA-N
+  }
+  enum Rol {
+    Alumno
+    Docente
+    Administrador
+  }
+  Error "1" *-- "0..*" CampoError
+}
+
+interface "GC-1 Identidad y acceso" as GC1 <<servicio>> {
+  +obtenerSesion(): Sesion
+  +consultarRoles(): List<RolPermisos>
+  +actualizarPermisos(id: Rol, cuerpo: ActualizarPermisosRequest): RolPermisos
+}
+interface "GC-2 Gestión de alumnos" as GC2 <<servicio>> {
+  +registrarAlumno(cuerpo: AlumnoNuevo): AlumnoRegistrado
+  +consultarAlumnos(criterio: String): List<AlumnoResumen>
+  +consultarAlumno(boleta: Boleta): Alumno
+  +actualizarAlumno(boleta: Boleta, cuerpo: ContactoAlumno | AlumnoEdicion): Alumno
+  +consultarExpediente(boleta: Boleta): Expediente
+  +actualizarSituacion(boleta: Boleta, cuerpo: ActualizarSituacionRequest): CambioSituacion
+}
+interface "GC-3 Gestión de docentes" as GC3 <<servicio>> {
+  +consultarDocentes(estatus?: EstatusDocente): List<Docente>
+  +actualizarDocente(id: Long, cuerpo: DocenteEdicion): Confirmacion
+  +consultarCargaAcademica(id: Long, periodo?: Periodo): CargaAcademica
+  +asignarDocente(cuerpo: AsignacionDatos): ConfirmacionAsignacion
+  +consultarAsignaciones(idDocente?: Long, claveMateria?: String, idGrupo?: Long): List<Asignacion>
+  +consultarAsignacion(id: Long): Asignacion
+  +actualizarAsignacion(id: Long, cuerpo: AsignacionDatos): ConfirmacionAsignacion
+}
+interface "GC-4 Gestión de la oferta académica" as GC4 <<servicio>> {
+  +registrarMateria(cuerpo: Materia): Materia
+  +consultarMaterias(periodo?: Periodo): List<MateriaResumen>
+  +consultarMateria(clave: String): Materia
+  +consultarGrupos(claveMateria?: String, periodo?: Periodo): List<Grupo>
+  +registrarGrupo(cuerpo: GrupoNuevo): Grupo
+  +consultarCupo(id: Long): Cupo
+  +asignarCupo(id: Long, cuerpo: AsignarCupoRequest): Cupo
+  +ajustarCupo(id: Long, cuerpo: AjustarCupoRequest): Cupo
+  +consultarHorarios(grupoId?: Long, periodo?: Periodo): List<ConsultarHorariosResponse>
+  +asignarHorario(id: Long, cuerpo: AsignarHorarioRequest): AsignarHorarioResponse
+  +consultarOferta(periodo: Periodo): List<ConsultarOfertaResponse>
+}
+interface "GC-5 Inscripciones y reinscripciones" as GC5 <<servicio>> {
+  +consultarElegibilidad(boleta: Boleta, tipoProceso: TipoProceso): ConsultarElegibilidadResponse
+  +validarSeleccion(cuerpo: ValidarSeleccionRequest): ResultadoValidacion
+  +realizarInscripcion(cuerpo: SolicitudCarga): Registro
+  +consultarInscripciones(boleta?: Boleta, idGrupo?: Long, periodo?: Periodo): List<Inscripcion>
+  +consultarInscripcion(id: Long): Inscripcion
+  +realizarReinscripcion(cuerpo: SolicitudCarga): Registro
+  +descargarComprobante(id: String, boleta: Boleta): Archivo
+  +registrarMovimiento(cuerpo: MovimientoNuevo): Registro
+  +consultarMovimientos(boleta?: Boleta, tipo?: TipoMovimiento, estado?: EstadoMovimiento): List<BitacoraMovimiento>
+  +consultarMovimiento(id: String): BitacoraMovimiento
+  +resolverMovimiento(id: String, cuerpo: ResolverMovimientoRequest): Registro
+}
+interface "GC-6 Evaluación y calificaciones" as GC6 <<servicio>> {
+  +registrarEvaluacion(cuerpo: EvaluacionNueva): Evaluacion
+  +consultarEvaluaciones(idGrupo: Long, periodo?: Periodo): List<Evaluacion>
+  +consultarListaCaptura(idEvaluacion: Long): List<CalificacionAlumno>
+  +asignarCalificacion(idEvaluacion: Long, boleta: Boleta, cuerpo: AsignarCalificacionRequest): CalificacionAlumno
+  +cerrarActa(idEvaluacion: Long, cuerpo: CerrarActaRequest): Evaluacion
+  +solicitarCorreccion(cuerpo: SolicitarCorreccionRequest): SolicitudCorreccion
+  +consultarSolicitudesCorreccion(estado?: PENDIENTE|AUTORIZADA|RECHAZADA): List<SolicitudCorreccion>
+  +resolverCorreccion(id: Long, cuerpo: ResolverCorreccionRequest): SolicitudCorreccion
+  +consolidar(cuerpo: ConsolidarRequest): Consolidacion
+  +publicarResultados(id: Long): Consolidacion
+  +consultarCalificaciones(boleta: Boleta, periodo?: Periodo): List<CalificacionMateria>
+}
+
+GC2 ..> GC6 : calificaciones del expediente
+GC3 ..> GC4 : grupo y horario de la asignación
+GC5 ..> GC2 : situación del alumno
+GC5 ..> GC4 : grupos, horarios y cupo
+GC6 ..> GC5 : inscritos del grupo
+GC1 <.. GC2 : <<valida token>>
+GC1 <.. GC3
+GC1 <.. GC4
+GC1 <.. GC5
+GC1 <.. GC6
+
+note "Dependencias hacia GC-7 (trayectoria) y GC-10 (periodos):\nver diagrama de componentes." as N1
+@enduml

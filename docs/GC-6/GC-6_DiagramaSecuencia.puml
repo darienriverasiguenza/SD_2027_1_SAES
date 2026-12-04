@@ -12,6 +12,7 @@ participant "Modulo de Evaluaciones" as ModEval
 participant "Modulo de Calificaciones" as ModCal
 participant "Modulo de Consolidacion" as ModCon
 participant "GC-1 Identidad y acceso\n(Amazon Cognito)" as COG
+participant "GC-5\nInscripciones" as G5
 database "Base de Datos" as DB
 
 == Captura de evaluaciones ==
@@ -38,8 +39,10 @@ alt Credenciales validas
 
     Prof -> SGE : Seleccionar evaluacion
     SGE -> ModEval : GET /api/v1/evaluaciones/{idEvaluacion}/calificaciones
-    ModEval -> DB : Obtener lista de alumnos
-    DB --> ModEval : Lista de alumnos
+    ModEval -> G5 : GET /api/v1/inscripciones?idGrupo&periodo\n(token de servicio)
+    G5 --> ModEval : 200 [{boleta, nombreAlumno, ...}]
+    ModEval -> DB : Consultar calificaciones de la evaluación
+    DB --> ModEval : Calificaciones capturadas (o ninguna)
     ModEval --> SGE : Mostrar alumnos
     SGE --> Prof : Mostrar lista para captura
 

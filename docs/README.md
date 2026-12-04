@@ -22,6 +22,24 @@ propuesta original (`Grupos de capacidades.pdf`).
 Cada operación indica en `x-roles` qué grupos de Cognito pueden llamarla
 (`Servicio GC-N` = llamada entre servicios con token M2M). GC-7 a GC-11 aún no tienen contrato JSON.
 
+## Mapa de servicios (`MapaServicios/`)
+
+**[MapaServicios_SAES.pdf](MapaServicios/MapaServicios_SAES.pdf)** reúne todos los diagramas en un solo documento.
+
+| Archivo | Contenido |
+|---|---|
+| `MapaServicios/MapaServicios_Componentes.puml` | Componentes: frontend, Cognito, API Gateway, un componente Lambda por GC con sus rutas, dependencias entre GC e infraestructura (RDS, S3, SNS, CloudWatch). Se edita a mano. |
+| `MapaServicios/MapaServicios_Clases.puml` | Vista general (maestro): una interfaz de servicio por GC con todos sus métodos. **Generado.** |
+| `GC-N/GC-N_DiagramaClases.puml` | Clases de servicio (método, parámetros, retorno, ruta, roles) y DTO de cada GC. **Generado.** |
+
+Los diagramas de clases se generan desde los contratos JSON; no se editan a mano:
+
+```
+node scripts/generar_diagramas_clases.js
+```
+
+Si agregas una dependencia entre GC, actualiza `DEPENDENCIAS` en el script y el diagrama de componentes.
+
 ## Diagramas de secuencia (`GC-N/`)
 
 | Archivo | Contenido |

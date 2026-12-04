@@ -1,0 +1,176 @@
+@startuml
+' Archivo generado por scripts/generar_diagramas_clases.js — no editar a mano.
+!include ../estilo-clases.iuml
+
+title GC-5: Inscripciones y reinscripciones\n<size:11>Diagrama de clases · servicios y DTO · contrato /api/v1</size>
+
+package "GC-5 · Servicios (AWS Lambda)" <<Rectangle>> {
+  class ElegibilidadService <<servicio>> {
+    +consultarElegibilidad(boleta: Boleta, tipoProceso: TipoProceso): ConsultarElegibilidadResponse
+    <size:9><color:#5B6B7F>GET /api/v1/inscripciones/elegibilidad → 200 · Alumno, Administrador</color></size>
+    ..
+    +validarSeleccion(cuerpo: ValidarSeleccionRequest): ResultadoValidacion
+    <size:9><color:#5B6B7F>POST /api/v1/inscripciones/validacion → 200 · Alumno, Administrador</color></size>
+  }
+  class InscripcionesService <<servicio>> {
+    +realizarInscripcion(cuerpo: SolicitudCarga): Registro
+    <size:9><color:#5B6B7F>POST /api/v1/inscripciones → 201 · Alumno, Administrador</color></size>
+    ..
+    +consultarInscripciones(boleta?: Boleta, idGrupo?: Long, periodo?: Periodo): List<Inscripcion>
+    <size:9><color:#5B6B7F>GET /api/v1/inscripciones → 200 · Alumno, Docente, Administrador, Servicio GC-6</color></size>
+    ..
+    +consultarInscripcion(id: Long): Inscripcion
+    <size:9><color:#5B6B7F>GET /api/v1/inscripciones/{id} → 200 · Alumno, Administrador</color></size>
+  }
+  class ReinscripcionesService <<servicio>> {
+    +realizarReinscripcion(cuerpo: SolicitudCarga): Registro
+    <size:9><color:#5B6B7F>POST /api/v1/reinscripciones → 201 · Alumno, Administrador</color></size>
+    ..
+    +descargarComprobante(id: String, boleta: Boleta): Archivo
+    <size:9><color:#5B6B7F>GET /api/v1/reinscripciones/{id}/comprobante → 200 · Alumno, Administrador</color></size>
+  }
+  class MovimientosService <<servicio>> {
+    +registrarMovimiento(cuerpo: MovimientoNuevo): Registro
+    <size:9><color:#5B6B7F>POST /api/v1/movimientos-academicos → 201 · Alumno, Administrador</color></size>
+    ..
+    +consultarMovimientos(boleta?: Boleta, tipo?: TipoMovimiento, estado?: EstadoMovimiento): List<BitacoraMovimiento>
+    <size:9><color:#5B6B7F>GET /api/v1/movimientos-academicos → 200 · Administrador</color></size>
+    ..
+    +consultarMovimiento(id: String): BitacoraMovimiento
+    <size:9><color:#5B6B7F>GET /api/v1/movimientos-academicos/{id} → 200 · Alumno, Administrador</color></size>
+    ..
+    +resolverMovimiento(id: String, cuerpo: ResolverMovimientoRequest): Registro
+    <size:9><color:#5B6B7F>PATCH /api/v1/movimientos-academicos/{id}/estado → 200 · Administrador</color></size>
+  }
+}
+
+package "GC-5 · DTO (JSON)" <<Rectangle>> {
+  class ConsultarElegibilidadResponse <<dto>> {
+    esElegible: Boolean
+    motivo?: FUERA_DE_PERIODO|SIN_CITA|CITA_NO_VIGENTE|SITUACION_NO_PERMITE
+  }
+  class ValidarSeleccionRequest <<dto>> {
+    boleta: Boleta
+    periodo: Periodo
+    grupos: List<Long>
+    tipoOperacion: TipoProceso
+  }
+  class ResultadoValidacion <<dto>> {
+    valido: Boolean
+    mensaje?: String
+    errores?: List<ResultadoValidacionError>
+  }
+  class ResultadoValidacionError <<dto>> {
+    regla?: CUPO|TRASLAPE|PRERREQUISITO|CREDITOS
+    idGrupo?: Long
+    detalle?: String
+  }
+  class SolicitudCarga <<dto>> {
+    boleta: Boleta
+    periodo: Periodo
+    grupos: List<Long>
+  }
+  class Registro <<dto>> {
+    folio: String
+    estado: String
+  }
+  class Inscripcion <<dto>> {
+    idInscripcion?: Long
+    boleta?: Boleta
+    nombreAlumno?: String
+    periodo?: Periodo
+    idGrupo?: Long
+    claveGrupo?: String
+    claveMateria?: String
+    nombreMateria?: String
+    fecha?: DateTime
+    estado?: ACTIVA|BAJA
+  }
+  class MovimientoNuevo <<dto>> {
+    boleta: Boleta
+    tipo: TipoMovimiento
+    datos: MovimientoNuevoDatos
+  }
+  class MovimientoNuevoDatos <<dto>> {
+    idGrupo?: Long
+    idGrupoAnterior?: Long
+    tipoBaja?: PARCIAL|TEMPORAL|DEFINITIVA
+    motivo?: String
+  }
+  class BitacoraMovimiento <<dto>> {
+    idMovimiento?: Long
+    folio?: String
+    boleta?: Boleta
+    tipo?: TipoMovimiento
+    estado?: EstadoMovimiento
+    fechaHora?: DateTime
+    accion?: String
+    detalle?: List<BitacoraMovimientoDetalle>
+    responsable?: BitacoraMovimientoResponsable
+  }
+  class BitacoraMovimientoDetalle <<dto>> {
+    campoModificado?: String
+    valorAnterior?: String
+    valorNuevo?: String
+  }
+  class BitacoraMovimientoResponsable <<dto>> {
+    idResponsable?: String
+    rol?: Rol
+    usuario?: String
+  }
+  class ResolverMovimientoRequest <<dto>> {
+    decision: AUTORIZADA|RECHAZADA
+    observaciones?: String
+  }
+  enum TipoProceso {
+    INSCRIPCION
+    REINSCRIPCION
+  }
+  enum TipoMovimiento {
+    ALTA
+    CAMBIO
+    BAJA
+  }
+  enum EstadoMovimiento {
+    PENDIENTE
+    APLICADA
+    RECHAZADA
+  }
+  enum Rol {
+    Alumno
+    Docente
+    Administrador
+  }
+}
+
+ElegibilidadService ..> TipoProceso
+ElegibilidadService ..> ConsultarElegibilidadResponse
+ElegibilidadService ..> ValidarSeleccionRequest
+ElegibilidadService ..> ResultadoValidacion
+InscripcionesService ..> SolicitudCarga
+InscripcionesService ..> Registro
+InscripcionesService ..> Inscripcion
+ReinscripcionesService ..> SolicitudCarga
+ReinscripcionesService ..> Registro
+MovimientosService ..> MovimientoNuevo
+MovimientosService ..> Registro
+MovimientosService ..> TipoMovimiento
+MovimientosService ..> EstadoMovimiento
+MovimientosService ..> BitacoraMovimiento
+MovimientosService ..> ResolverMovimientoRequest
+ValidarSeleccionRequest --> TipoProceso
+ResultadoValidacion "1" *-- "0..*" ResultadoValidacionError
+MovimientoNuevo --> TipoMovimiento
+MovimientoNuevo --> MovimientoNuevoDatos
+BitacoraMovimiento --> TipoMovimiento
+BitacoraMovimiento --> EstadoMovimiento
+BitacoraMovimiento "1" *-- "0..*" BitacoraMovimientoDetalle
+BitacoraMovimiento --> BitacoraMovimientoResponsable
+BitacoraMovimientoResponsable --> Rol
+
+note as Errores
+  Todo error responde **Error** {codigo, mensaje, campos[]}
+  con 400, 401, 403, 404 o 409.
+  Un campo con **?** es opcional.
+end note
+@enduml

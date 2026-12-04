@@ -1,0 +1,144 @@
+@startuml
+' Archivo generado por scripts/generar_diagramas_clases.js — no editar a mano.
+!include ../estilo-clases.iuml
+
+title GC-6: Evaluación y calificaciones\n<size:11>Diagrama de clases · servicios y DTO · contrato /api/v1</size>
+
+package "GC-6 · Servicios (AWS Lambda)" <<Rectangle>> {
+  class EvaluacionesService <<servicio>> {
+    +registrarEvaluacion(cuerpo: EvaluacionNueva): Evaluacion
+    <size:9><color:#5B6B7F>POST /api/v1/evaluaciones → 201 · Docente, Administrador</color></size>
+    ..
+    +consultarEvaluaciones(idGrupo: Long, periodo?: Periodo): List<Evaluacion>
+    <size:9><color:#5B6B7F>GET /api/v1/evaluaciones → 200 · Docente, Administrador</color></size>
+    ..
+    +cerrarActa(idEvaluacion: Long, cuerpo: CerrarActaRequest): Evaluacion
+    <size:9><color:#5B6B7F>PATCH /api/v1/evaluaciones/{idEvaluacion}/acta → 200 · Docente, Administrador</color></size>
+  }
+  class CalificacionesService <<servicio>> {
+    +consultarListaCaptura(idEvaluacion: Long): List<CalificacionAlumno>
+    <size:9><color:#5B6B7F>GET /api/v1/evaluaciones/{idEvaluacion}/calificaciones → 200 · Docente, Administrador</color></size>
+    ..
+    +asignarCalificacion(idEvaluacion: Long, boleta: Boleta, cuerpo: AsignarCalificacionRequest): CalificacionAlumno
+    <size:9><color:#5B6B7F>PUT /api/v1/evaluaciones/{idEvaluacion}/calificaciones/{boleta} → 200/201 · Docente</color></size>
+    ..
+    +solicitarCorreccion(cuerpo: SolicitarCorreccionRequest): SolicitudCorreccion
+    <size:9><color:#5B6B7F>POST /api/v1/solicitudes-correccion → 201 · Docente</color></size>
+    ..
+    +consultarSolicitudesCorreccion(estado?: PENDIENTE|AUTORIZADA|RECHAZADA): List<SolicitudCorreccion>
+    <size:9><color:#5B6B7F>GET /api/v1/solicitudes-correccion → 200 · Docente, Administrador</color></size>
+    ..
+    +resolverCorreccion(id: Long, cuerpo: ResolverCorreccionRequest): SolicitudCorreccion
+    <size:9><color:#5B6B7F>PATCH /api/v1/solicitudes-correccion/{id} → 200 · Administrador</color></size>
+  }
+  class ResultadosService <<servicio>> {
+    +consolidar(cuerpo: ConsolidarRequest): Consolidacion
+    <size:9><color:#5B6B7F>POST /api/v1/consolidaciones → 201 · Administrador</color></size>
+    ..
+    +publicarResultados(id: Long): Consolidacion
+    <size:9><color:#5B6B7F>PATCH /api/v1/consolidaciones/{id}/publicacion → 200 · Administrador</color></size>
+    ..
+    +consultarCalificaciones(boleta: Boleta, periodo?: Periodo): List<CalificacionMateria>
+    <size:9><color:#5B6B7F>GET /api/v1/alumnos/{boleta}/calificaciones → 200 · Alumno, Administrador, Servicio GC-2</color></size>
+  }
+}
+
+package "GC-6 · DTO (JSON)" <<Rectangle>> {
+  class EvaluacionNueva <<dto>> {
+    idGrupo: Long
+    claveMateria: String
+    periodo: Periodo
+    nombre: String
+    ponderacion: Decimal
+  }
+  class Evaluacion <<dto>> {
+    idEvaluacion?: Long
+    estadoActa?: ABIERTA|CERRADA
+    idGrupo: Long
+    claveMateria: String
+    periodo: Periodo
+    nombre: String
+    ponderacion: Decimal
+  }
+  class CalificacionAlumno <<dto>> {
+    idEvaluacion?: Long
+    boleta?: Boleta
+    nombreCompleto?: String
+    calificacion?: Decimal
+    fechaRegistro?: DateTime
+  }
+  class AsignarCalificacionRequest <<dto>> {
+    calificacion: Nota
+    motivo?: String
+  }
+  class CerrarActaRequest <<dto>> {
+    estado: CERRADA
+  }
+  class SolicitarCorreccionRequest <<dto>> {
+    idEvaluacion: Long
+    boleta: Boleta
+    calificacionNueva: Nota
+    motivo: String
+  }
+  class SolicitudCorreccion <<dto>> {
+    id?: Long
+    idEvaluacion?: Long
+    boleta?: Boleta
+    calificacionAnterior?: Decimal
+    calificacionNueva?: Decimal
+    motivo?: String
+    estado?: PENDIENTE|AUTORIZADA|RECHAZADA
+    observaciones?: String
+    solicitadaPor?: String
+    resueltaPor?: String
+  }
+  class ResolverCorreccionRequest <<dto>> {
+    decision: AUTORIZADA|RECHAZADA
+    observaciones?: String
+  }
+  class ConsolidarRequest <<dto>> {
+    periodo: Periodo
+    claveMateria?: String
+  }
+  class Consolidacion <<dto>> {
+    id?: Long
+    periodo?: Periodo
+    claveMateria?: String
+    estado?: CONSOLIDADA|PUBLICADA
+    fecha?: DateTime
+    totalAlumnos?: Long
+  }
+  class CalificacionMateria <<dto>> {
+    claveMateria?: String
+    nombreMateria?: String
+    periodo?: Periodo
+    evaluaciones?: List<CalificacionMateriaEvaluacion>
+    promedio?: Decimal
+    resultado?: APROBADA|REPROBADA
+  }
+  class CalificacionMateriaEvaluacion <<dto>> {
+    nombre?: String
+    ponderacion?: Decimal
+    calificacion?: Decimal
+  }
+}
+
+EvaluacionesService ..> EvaluacionNueva
+EvaluacionesService ..> Evaluacion
+EvaluacionesService ..> CerrarActaRequest
+CalificacionesService ..> CalificacionAlumno
+CalificacionesService ..> AsignarCalificacionRequest
+CalificacionesService ..> SolicitarCorreccionRequest
+CalificacionesService ..> SolicitudCorreccion
+CalificacionesService ..> ResolverCorreccionRequest
+ResultadosService ..> ConsolidarRequest
+ResultadosService ..> Consolidacion
+ResultadosService ..> CalificacionMateria
+CalificacionMateria "1" *-- "0..*" CalificacionMateriaEvaluacion
+
+note as Errores
+  Todo error responde **Error** {codigo, mensaje, campos[]}
+  con 400, 401, 403, 404 o 409.
+  Un campo con **?** es opcional.
+end note
+@enduml

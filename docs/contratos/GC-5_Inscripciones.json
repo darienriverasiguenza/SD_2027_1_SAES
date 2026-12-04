@@ -236,14 +236,31 @@
           "Inscripciones"
         ],
         "operationId": "consultarInscripciones",
-        "summary": "Materias y grupos inscritos del alumno",
+        "summary": "Consultar inscripciones por alumno o por grupo",
+        "description": "Enviar `boleta` (inscripciones del alumno) o `idGrupo` (alumnos inscritos en el grupo).\nSin ninguno de los dos responde 400. El alumno solo puede consultar su boleta;\nGC-6 usa `idGrupo` para armar la lista de captura de calificaciones.\n",
         "x-roles": [
           "Alumno",
-          "Administrador"
+          "Docente",
+          "Administrador",
+          "Servicio GC-6"
         ],
         "parameters": [
           {
-            "$ref": "#/components/parameters/BoletaQuery"
+            "name": "boleta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Boleta"
+            }
+          },
+          {
+            "name": "idGrupo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
           },
           {
             "$ref": "#/components/parameters/Periodo"
@@ -259,6 +276,16 @@
                   "items": {
                     "$ref": "#/components/schemas/Inscripcion"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`DATOS_INVALIDOS` (falta boleta o idGrupo).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -850,6 +877,9 @@
           },
           "boleta": {
             "$ref": "#/components/schemas/Boleta"
+          },
+          "nombreAlumno": {
+            "type": "string"
           },
           "periodo": {
             "$ref": "#/components/schemas/Periodo"
