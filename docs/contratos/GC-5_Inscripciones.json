@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "GC-5 · Inscripciones y reinscripciones",
-    "version": "1.0.0",
-    "description": "Elegibilidad, validación de carga, inscripción, reinscripción con comprobante y\nmovimientos académicos (alta, cambio, baja).\n\n**Dependencias**: GC-2 (`GET /alumnos/{boleta}`), GC-4 (`GET /grupos`, `GET /horarios`,\n`PATCH /grupos/{id}/cupo`), GC-7 (`/alumnos/{boleta}/situacion-academica`, `/historial`,\n`/avance`) y GC-10 (`GET /periodos`).\n"
+    "version": "1.1.0",
+    "description": "Inscripciones, reinscripciones, movimientos académicos y validaciones.\nRutas, métodos y códigos según *Grupos de capacidades*; el alumno se identifica con `boleta`\n(el PDF usa `alumnoId`). En reinscripciones y movimientos, `{id}` es el folio.\n\n**Dependencias**: GC-2 (`GET /alumnos/{boleta}`), GC-4 (`GET /grupos`, `GET /horarios`,\n`PATCH /grupos/{id}/cupo`), GC-7 (`/alumnos/{boleta}/situacion-academica`, `/historial`,\n`/avance`) y GC-10 (`GET /periodos`).\n"
   },
   "servers": [
     {
@@ -17,16 +17,20 @@
   ],
   "tags": [
     {
-      "name": "Elegibilidad"
+      "name": "Elegibilidad",
+      "description": "Elegibilidad y validación de la carga."
     },
     {
-      "name": "Inscripciones"
+      "name": "Inscripciones",
+      "description": "Inscripción a grupos."
     },
     {
-      "name": "Reinscripciones"
+      "name": "Reinscripciones",
+      "description": "Reinscripción y comprobante."
     },
     {
-      "name": "Movimientos"
+      "name": "Movimientos",
+      "description": "Altas, cambios y bajas."
     }
   ],
   "paths": {
@@ -90,6 +94,9 @@
           },
           "401": {
             "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
           },
           "404": {
             "description": "`ALUMNO_NO_ENCONTRADO`.",
@@ -199,6 +206,19 @@
           "401": {
             "$ref": "#/components/responses/NoAutenticado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO` o `GRUPO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "409": {
             "description": "`SIN_CUPO` o `VALIDACION_FALLIDA` (con los motivos en `campos`).",
             "content": {
@@ -245,6 +265,134 @@
           },
           "401": {
             "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        }
+      }
+    },
+    "/inscripciones/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Inscripciones"
+        ],
+        "operationId": "consultarInscripcion",
+        "summary": "Consultar una inscripción",
+        "x-roles": [
+          "Alumno",
+          "Administrador"
+        ],
+        "responses": {
+          "200": {
+            "description": "Inscripción.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inscripcion"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`INSCRIPCION_NO_ENCONTRADA` (o no es del alumno).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Inscripciones"
+        ],
+        "operationId": "actualizarInscripcion",
+        "summary": "Actualizar inscripción (cambiar el grupo)",
+        "description": "Cambia el grupo de una inscripción `ACTIVA` dentro del periodo de inscripción.\nValida reglas y mueve el cupo en GC-4 (descuenta en el nuevo, devuelve en el anterior).\n",
+        "x-roles": [
+          "Alumno",
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "idGrupo"
+                ],
+                "properties": {
+                  "idGrupo": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "Grupo nuevo (GC-4)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Inscripción actualizada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inscripcion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`INSCRIPCION_NO_ENCONTRADA` o `GRUPO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`SIN_CUPO`, `VALIDACION_FALLIDA` o `FUERA_DE_PERIODO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -288,6 +436,19 @@
           "401": {
             "$ref": "#/components/responses/NoAutenticado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO` o `GRUPO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "409": {
             "description": "`SIN_CUPO` o `VALIDACION_FALLIDA`.",
             "content": {
@@ -301,7 +462,7 @@
         }
       }
     },
-    "/reinscripciones/{folio}/comprobante": {
+    "/reinscripciones/{id}/comprobante": {
       "get": {
         "tags": [
           "Reinscripciones"
@@ -397,6 +558,19 @@
           "401": {
             "$ref": "#/components/responses/NoAutenticado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO` o `GRUPO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "409": {
             "description": "`SIN_CUPO` o `VALIDACION_FALLIDA`.",
             "content": {
@@ -467,7 +641,53 @@
         }
       }
     },
-    "/movimientos-academicos/{folio}/estado": {
+    "/movimientos-academicos/{id}": {
+      "get": {
+        "tags": [
+          "Movimientos"
+        ],
+        "operationId": "consultarMovimiento",
+        "summary": "Consultar un movimiento",
+        "x-roles": [
+          "Alumno",
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Folio"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Movimiento con su detalle y responsable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BitacoraMovimiento"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`MOVIMIENTO_NO_ENCONTRADO` (o no es del alumno).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/movimientos-academicos/{id}/estado": {
       "patch": {
         "tags": [
           "Movimientos"
@@ -572,9 +792,10 @@
         }
       },
       "Folio": {
-        "name": "folio",
+        "name": "id",
         "in": "path",
         "required": true,
+        "description": "Folio.",
         "schema": {
           "type": "string",
           "example": "R-2027-1-000123"

@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "GC-4 · Gestión de la oferta académica",
-    "version": "1.0.0",
-    "description": "Materias, grupos, cupos y horarios por periodo. Lectura para cualquier usuario autenticado;\nescritura solo `Administrador`. `PATCH /grupos/{id}/cupo` es exclusivo de servicios (GC-5).\n"
+    "version": "1.1.0",
+    "description": "Administración de materias, grupos, cupos y horarios por periodo.\nRutas, métodos y códigos según *Grupos de capacidades*; las operaciones marcadas\n**Agregado** no están en el PDF y las requiere el diagrama de secuencia.\nLectura para cualquier usuario autenticado; escritura solo `Administrador`.\n"
   },
   "servers": [
     {
@@ -17,23 +17,79 @@
   ],
   "tags": [
     {
-      "name": "Materias"
+      "name": "Materias",
+      "description": "Catálogo de materias."
     },
     {
-      "name": "Grupos"
+      "name": "Grupos",
+      "description": "Grupos por materia y periodo."
     },
     {
-      "name": "Cupos"
+      "name": "Cupos",
+      "description": "Capacidad de los grupos."
     },
     {
-      "name": "Horarios"
+      "name": "Horarios",
+      "description": "Sesiones (día, hora y aula) de los grupos."
     },
     {
-      "name": "Oferta"
+      "name": "Oferta",
+      "description": "Vista integral de la oferta del periodo."
     }
   ],
   "paths": {
     "/materias": {
+      "post": {
+        "tags": [
+          "Materias"
+        ],
+        "operationId": "registrarMateria",
+        "summary": "Registrar materia",
+        "x-roles": [
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Materia"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Materia registrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Materia"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "description": "`MATERIA_DUPLICADA` (la clave ya existe).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "tags": [
           "Materias"
@@ -66,6 +122,9 @@
           },
           "401": {
             "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
           }
         }
       }
@@ -76,7 +135,7 @@
           "Materias"
         ],
         "operationId": "consultarMateria",
-        "summary": "Detalle de una materia",
+        "summary": "Detalle de una materia (Agregado)",
         "x-roles": [
           "Administrador",
           "Docente",
@@ -161,6 +220,9 @@
           },
           "401": {
             "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
           }
         }
       },
@@ -237,7 +299,7 @@
           "Cupos"
         ],
         "operationId": "consultarCupo",
-        "summary": "Capacidad del grupo",
+        "summary": "Capacidad del grupo (Agregado)",
         "x-roles": [
           "Administrador",
           "Docente",
@@ -270,30 +332,61 @@
           }
         }
       },
-      "put": {
+      "patch": {
         "tags": [
           "Cupos"
         ],
-        "operationId": "asignarCupo",
-        "summary": "Asignar el cupo total del grupo",
+        "operationId": "actualizarCupo",
+        "summary": "Actualizar cupo",
+        "description": "Dos usos con el mismo método (transacción especial):\n- **Administrador** fija el cupo total: `{ cupoTotal }`. Si es menor que los inscritos → 400 `CUPO_INVALIDO`.\n- **Servicio GC-5** aparta o devuelve lugares: `{ operacion, cantidad }`. UPDATE condicional:\n  `DESCONTAR` solo se aplica si `inscritos + cantidad <= cupoTotal` (evita sobrecupo) → si no, 409 `SIN_CUPO`.\n",
         "x-roles": [
-          "Administrador"
+          "Administrador",
+          "Servicio GC-5"
         ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "required": [
-                  "cupoTotal"
-                ],
-                "properties": {
-                  "cupoTotal": {
-                    "type": "integer",
-                    "minimum": 1
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "title": "FijarCupo",
+                    "additionalProperties": false,
+                    "required": [
+                      "cupoTotal"
+                    ],
+                    "properties": {
+                      "cupoTotal": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "title": "AjustarCupo",
+                    "additionalProperties": false,
+                    "required": [
+                      "operacion",
+                      "cantidad"
+                    ],
+                    "properties": {
+                      "operacion": {
+                        "type": "string",
+                        "enum": [
+                          "DESCONTAR",
+                          "DEVOLVER"
+                        ]
+                      },
+                      "cantidad": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "default": 1
+                      }
+                    }
                   }
-                }
+                ]
               }
             }
           }
@@ -310,7 +403,7 @@
             }
           },
           "400": {
-            "description": "`CUPO_INVALIDO` (menor que los inscritos o no positivo).",
+            "description": "`DATOS_INVALIDOS` o `CUPO_INVALIDO`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -318,76 +411,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/NoAutenticado"
-          },
-          "403": {
-            "$ref": "#/components/responses/SinPermiso"
-          },
-          "404": {
-            "description": "`GRUPO_NO_ENCONTRADO`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "tags": [
-          "Cupos"
-        ],
-        "operationId": "ajustarCupo",
-        "summary": "Apartar o devolver lugares (transacción atómica)",
-        "description": "UPDATE condicional sobre `inscritos`: `DESCONTAR` solo se aplica si\n`inscritos + cantidad <= cupoTotal`, evitando sobrecupo con peticiones simultáneas.\n",
-        "x-roles": [
-          "Servicio GC-5"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "operacion",
-                  "cantidad"
-                ],
-                "properties": {
-                  "operacion": {
-                    "type": "string",
-                    "enum": [
-                      "DESCONTAR",
-                      "DEVOLVER"
-                    ]
-                  },
-                  "cantidad": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "default": 1
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Operación aplicada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Cupo"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/DatosInvalidos"
           },
           "401": {
             "$ref": "#/components/responses/NoAutenticado"
@@ -474,22 +497,19 @@
           },
           "401": {
             "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
           }
         }
-      }
-    },
-    "/grupos/{id}/horario": {
-      "parameters": [
-        {
-          "$ref": "#/components/parameters/IdGrupo"
-        }
-      ],
-      "put": {
+      },
+      "post": {
         "tags": [
           "Horarios"
         ],
-        "operationId": "asignarHorario",
-        "summary": "Asignar (reemplazar) el horario del grupo",
+        "operationId": "registrarHorario",
+        "summary": "Registrar horario de un grupo",
+        "description": "Registra las sesiones del grupo. Si el grupo ya tiene horario se reemplaza.",
         "x-roles": [
           "Administrador"
         ],
@@ -500,9 +520,14 @@
               "schema": {
                 "type": "object",
                 "required": [
+                  "grupoId",
                   "sesiones"
                 ],
                 "properties": {
+                  "grupoId": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
                   "sesiones": {
                     "type": "array",
                     "minItems": 1,
@@ -516,8 +541,8 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Horario asignado.",
+          "201": {
+            "description": "Horario registrado.",
             "content": {
               "application/json": {
                 "schema": {
@@ -576,7 +601,7 @@
           "Oferta"
         ],
         "operationId": "consultarOferta",
-        "summary": "Oferta completa del periodo (materias, grupos, cupos y horarios)",
+        "summary": "Oferta completa del periodo (Agregado)",
         "x-roles": [
           "Administrador",
           "Docente",
@@ -658,6 +683,11 @@
     "schemas": {
       "MateriaResumen": {
         "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "creditos"
+        ],
         "properties": {
           "clave": {
             "type": "string",
@@ -867,8 +897,8 @@
           }
         }
       },
-      "DatosInvalidos": {
-        "description": "Datos incompletos o inválidos (`DATOS_INVALIDOS` u otro código del GC).",
+      "SinPermiso": {
+        "description": "El grupo de Cognito no está permitido para la operación (`SIN_PERMISO`).",
         "content": {
           "application/json": {
             "schema": {
@@ -877,8 +907,8 @@
           }
         }
       },
-      "SinPermiso": {
-        "description": "El grupo de Cognito no está permitido para la operación (`SIN_PERMISO`).",
+      "DatosInvalidos": {
+        "description": "Datos incompletos o inválidos (`DATOS_INVALIDOS` u otro código del GC).",
         "content": {
           "application/json": {
             "schema": {

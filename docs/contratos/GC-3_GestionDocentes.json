@@ -308,7 +308,7 @@
           "Asignaciones"
         ],
         "operationId": "consultarAsignacion",
-        "summary": "Consultar una asignación",
+        "summary": "Consultar una asignación (Agregado)",
         "x-roles": [
           "Administrador"
         ],

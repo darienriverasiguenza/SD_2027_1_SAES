@@ -48,6 +48,24 @@ else No existe
     UI --> Admin: Mostrar «Materia no encontrada»
 end
 
+== 2.1 Registrar materia · POST /api/v1/materias ==
+
+Admin -> UI: Capturar clave, nombre y créditos
+UI -> API: POST /api/v1/materias\n<size:10>{clave, nombre, descripcion, creditos}</size>
+API -> GM: registrarMateria(datos)
+GM -> BD: Buscar materia por clave
+BD --> GM: 0 filas o coincidencia
+
+alt Datos inválidos
+    GM --> UI: 400 Bad Request\n<size:10>{codigo: DATOS_INVALIDOS, mensaje, campos}</size>
+else La clave ya existe
+    GM --> UI: 409 Conflict\n<size:10>{codigo: MATERIA_DUPLICADA, mensaje, campos}</size>
+else Sin conflictos
+    GM -> BD: Guardar materia
+    GM --> UI: 201 Created\n<size:10>{clave, nombre, descripcion, creditos}</size>
+    UI --> Admin: Mostrar confirmación
+end
+
 == 3. Consultar grupos · GET /api/v1/grupos ==
 
 Admin -> UI: Consultar grupos de la materia
@@ -83,7 +101,7 @@ else Datos válidos
     end
 end
 
-== 5. Consultar y modificar cupo · GET / PUT /api/v1/grupos/{id}/cupo ==
+== 5. Consultar y modificar cupo · GET / PATCH /api/v1/grupos/{id}/cupo ==
 
 Admin -> UI: Seleccionar grupo
 UI -> API: GET /api/v1/grupos/{id}/cupo
@@ -100,7 +118,7 @@ end
 
 opt Modificar cupo total
     Admin -> UI: Capturar nuevo cupo
-    UI -> API: PUT /api/v1/grupos/{id}/cupo\n<size:10>{cupoTotal}</size>
+    UI -> API: PATCH /api/v1/grupos/{id}/cupo\n<size:10>{cupoTotal}</size>
     API -> GC: asignarCupo(id, cupoTotal)
     GC -> BD: Consultar inscritos del grupo
     BD --> GC: {inscritos}
@@ -116,7 +134,7 @@ opt Modificar cupo total
     end
 end
 
-== 6. Consultar y asignar horario · GET /api/v1/horarios · PUT /api/v1/grupos/{id}/horario ==
+== 6. Consultar y asignar horario · GET / POST /api/v1/horarios ==
 
 Admin -> UI: Solicitar horarios del grupo
 UI -> API: GET /api/v1/horarios?grupoId=&periodo=
@@ -128,14 +146,14 @@ UI --> Admin: Mostrar horarios del grupo
 
 opt Registrar o modificar horario
     Admin -> UI: Capturar días, horas y aula
-    UI -> API: PUT /api/v1/grupos/{id}/horario\n<size:10>{sesiones: [{dia, horaInicio, horaFin, aula}]}</size>
-    API -> GH: asignarHorario(id, sesiones)
+    UI -> API: POST /api/v1/horarios\n<size:10>{grupoId, sesiones: [{dia, horaInicio, horaFin, aula}]}</size>
+    API -> GH: registrarHorario(grupoId, sesiones)
     GH -> BD: Verificar disponibilidad de aula y horario
 
     alt Horario disponible
         GH -> BD: Reemplazar sesiones del grupo
         BD --> GH: Confirmar operación
-        GH --> UI: 200 OK\n<size:10>{grupoId, sesiones[]}</size>
+        GH --> UI: 201 Created\n<size:10>{grupoId, sesiones[]}</size>
         UI --> Admin: Mostrar confirmación
     else Datos inválidos (horaFin <= horaInicio, día inválido)
         GH --> UI: 400 Bad Request\n<size:10>{codigo: DATOS_INVALIDOS, mensaje, campos}</size>

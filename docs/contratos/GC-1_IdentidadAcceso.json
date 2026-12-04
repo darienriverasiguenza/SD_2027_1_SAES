@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "GC-1 · Identidad y acceso",
-    "version": "1.0.0",
-    "description": "El inicio de sesión, la renovación, la recuperación de contraseña y el cierre de sesión\n**no son rutas del SAES**: el frontend los hace directo contra Amazon Cognito con Amplify\n(`signIn`, `confirmSignIn`, `fetchAuthSession`, `resetPassword`, `confirmResetPassword`,\n`signOut({ global: true })`). Ver el diagrama de secuencia de GC-1.\n\n**Configuración del User Pool (MVP)**\n- `username` = número de cuenta / boleta; sin auto-registro; sin IdP externos.\n- Grupos: `Alumno`, `Docente`, `Administrador`.\n- App Client público (sin secret) con `ALLOW_USER_SRP_AUTH` y `ALLOW_REFRESH_TOKEN_AUTH`.\n- Access Token e ID Token: 30 min.\n- Recuperación de contraseña por correo verificado.\n- App Client M2M (client credentials) para llamadas entre servicios.\n\nEste contrato solo define el primer servicio del SAES después de Cognito.\n"
+    "version": "1.1.0",
+    "description": "**Autenticación con Amazon Cognito directo.** Las operaciones de sesión del documento\n*Grupos de capacidades* no son rutas del SAES; el frontend las hace contra Cognito con Amplify:\n\n| Operación (PDF) | Ruta propuesta en el PDF | Implementación |\n|---|---|---|\n| Iniciar sesión | `POST /api/auth/login` | `signIn()` → Cognito `InitiateAuth` (USER_SRP_AUTH). Error: `NotAuthorizedException` (equivale a 401) |\n| Cerrar sesión | `POST /api/auth/logout` | `signOut({ global: true })` → Cognito `GlobalSignOut` |\n| Recuperar contraseña | `POST /api/auth/recuperacion` | `resetPassword()` / `confirmResetPassword()` → Cognito `ForgotPassword` / `ConfirmForgotPassword` |\n| Consultar roles | `GET /api/roles` | **Ruta del SAES** (este contrato) |\n| Actualizar permisos | `PUT /api/roles/{id}/permisos` | **Ruta del SAES** (este contrato) |\n\n**Configuración del User Pool (MVP)**\n- `username` = boleta / número de empleado; sin auto-registro; sin IdP externos.\n- Grupos (= roles): `Alumno`, `Docente`, `Administrador`.\n- App Client público (sin secret) con `ALLOW_USER_SRP_AUTH` y `ALLOW_REFRESH_TOKEN_AUTH`.\n- Access Token e ID Token: 30 min. Recuperación de contraseña por correo verificado.\n- App Client M2M (client credentials) para llamadas entre servicios.\n\nLos permisos de cada rol se guardan en RDS (GC-1) y se administran con `/roles`.\n"
   },
   "servers": [
     {
@@ -15,6 +15,16 @@
       "cognito": []
     }
   ],
+  "tags": [
+    {
+      "name": "Sesión",
+      "description": "Primer servicio del SAES después de autenticar con Cognito."
+    },
+    {
+      "name": "Roles",
+      "description": "Roles (grupos de Cognito) y sus permisos."
+    }
+  ],
   "paths": {
     "/auth/me": {
       "get": {
@@ -22,8 +32,8 @@
           "Sesión"
         ],
         "operationId": "obtenerSesion",
-        "summary": "Rol y pantalla de inicio del usuario autenticado",
-        "description": "Valida el Access Token (JWKS de Cognito) y traduce `cognito:groups` a rol,\npermisos y ruta de inicio. El frontend lo llama justo después de `signIn()`.\n",
+        "summary": "Rol, permisos y pantalla de inicio del usuario autenticado",
+        "description": "Agregado (no está en el PDF). Valida el Access Token y traduce `cognito:groups`\na rol, permisos y ruta de inicio. El frontend lo llama justo después de `signIn()`.\n",
         "x-roles": [
           "Alumno",
           "Docente",
@@ -45,6 +55,122 @@
           }
         }
       }
+    },
+    "/roles": {
+      "get": {
+        "tags": [
+          "Roles"
+        ],
+        "operationId": "consultarRoles",
+        "summary": "Consultar roles y sus permisos",
+        "x-roles": [
+          "Administrador"
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de roles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RolPermisos"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        }
+      }
+    },
+    "/roles/{id}/permisos": {
+      "put": {
+        "tags": [
+          "Roles"
+        ],
+        "operationId": "actualizarPermisos",
+        "summary": "Reemplazar los permisos de un rol",
+        "x-roles": [
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Nombre del grupo de Cognito.",
+            "schema": {
+              "$ref": "#/components/schemas/Rol"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "permisos"
+                ],
+                "properties": {
+                  "permisos": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/components/schemas/Permiso"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Permisos actualizados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolPermisos"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`DATOS_INVALIDOS` o `PERMISO_DESCONOCIDO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ROL_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -57,11 +183,39 @@
       }
     },
     "schemas": {
+      "Permiso": {
+        "type": "string",
+        "description": "Formato `recurso:accion`.",
+        "pattern": "^[a-z-]+:(leer|escribir|administrar)$",
+        "example": "alumnos:leer"
+      },
+      "RolPermisos": {
+        "type": "object",
+        "required": [
+          "id",
+          "permisos"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Rol"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "permisos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permiso"
+            }
+          }
+        }
+      },
       "Sesion": {
         "type": "object",
         "required": [
           "rol",
-          "rutaInicio"
+          "rutaInicio",
+          "permisos"
         ],
         "properties": {
           "rol": {
@@ -74,6 +228,12 @@
               "/docente",
               "/admin"
             ]
+          },
+          "permisos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permiso"
+            }
           }
         }
       },
@@ -129,6 +289,16 @@
     "responses": {
       "NoAutenticado": {
         "description": "Token ausente, vencido o inválido.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "SinPermiso": {
+        "description": "El grupo de Cognito no está permitido para la operación (`SIN_PERMISO`).",
         "content": {
           "application/json": {
             "schema": {

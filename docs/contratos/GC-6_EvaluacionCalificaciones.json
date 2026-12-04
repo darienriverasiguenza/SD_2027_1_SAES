@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "GC-6 · Evaluación y calificaciones",
-    "version": "1.0.0",
-    "description": "Captura y corrección de calificaciones, solicitudes de corrección con acta cerrada,\nconsolidación, publicación y consulta de resultados.\n`GET /alumnos/{boleta}/calificaciones` también lo consume GC-2 (expediente).\n"
+    "version": "1.1.0",
+    "description": "Captura de evaluaciones, consulta de resultados y consolidación académica.\nRutas, métodos y códigos según *Grupos de capacidades*; el alumno se identifica con `{boleta}`.\nLas operaciones marcadas **Agregado** no están en el PDF y las requiere el diagrama de secuencia\n(autorización de correcciones con acta cerrada, lista de evaluaciones y publicación).\n`GET /alumnos/{boleta}/calificaciones` también lo consume GC-2 (expediente).\n"
   },
   "servers": [
     {
@@ -17,26 +17,75 @@
   ],
   "tags": [
     {
-      "name": "Evaluaciones"
+      "name": "Evaluaciones",
+      "description": "Evaluaciones de un grupo y alumnos inscritos."
     },
     {
-      "name": "Correcciones"
+      "name": "Calificaciones",
+      "description": "Captura, actualización y corrección."
     },
     {
-      "name": "Consolidación"
-    },
-    {
-      "name": "Resultados"
+      "name": "Resultados",
+      "description": "Consolidación, publicación y consulta."
     }
   ],
   "paths": {
     "/evaluaciones": {
+      "post": {
+        "tags": [
+          "Evaluaciones"
+        ],
+        "operationId": "registrarEvaluacion",
+        "summary": "Registrar evaluación",
+        "x-roles": [
+          "Docente",
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluacionNueva"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Evaluación registrada (acta `ABIERTA`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Evaluacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`DATOS_INVALIDOS` o `PONDERACION_EXCEDIDA` (la suma del grupo pasa de 100).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        }
+      },
       "get": {
         "tags": [
           "Evaluaciones"
         ],
         "operationId": "consultarEvaluaciones",
-        "summary": "Evaluaciones configuradas de un grupo",
+        "summary": "Evaluaciones configuradas de un grupo (Agregado)",
         "x-roles": [
           "Docente",
           "Administrador"
@@ -49,14 +98,6 @@
             "schema": {
               "type": "integer",
               "format": "int64"
-            }
-          },
-          {
-            "name": "claveMateria",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
             }
           },
           {
@@ -86,32 +127,48 @@
         }
       }
     },
-    "/evaluaciones/{idEvaluacion}/calificaciones": {
-      "parameters": [
-        {
-          "$ref": "#/components/parameters/IdEvaluacion"
-        }
-      ],
+    "/grupos/{idGrupo}/alumnos": {
       "get": {
         "tags": [
           "Evaluaciones"
         ],
-        "operationId": "consultarListaCaptura",
-        "summary": "Alumnos del grupo con su calificación en la evaluación",
-        "description": "`calificacion = null` si aún no se captura.",
+        "operationId": "consultarAlumnosInscritos",
+        "summary": "Consultar alumnos inscritos en el grupo",
+        "description": "Lista para captura; obtiene los inscritos de GC-5 y agrega la calificación de la evaluación indicada.",
         "x-roles": [
           "Docente",
           "Administrador"
         ],
+        "parameters": [
+          {
+            "name": "idGrupo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "idEvaluacion",
+            "in": "query",
+            "required": false,
+            "description": "Si se envía, cada alumno incluye su calificación en esa evaluación.",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Lista para captura.",
+            "description": "Lista de alumnos inscritos.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/CalificacionAlumno"
+                    "$ref": "#/components/schemas/AlumnoInscrito"
                   }
                 }
               }
@@ -124,7 +181,7 @@
             "$ref": "#/components/responses/SinPermiso"
           },
           "404": {
-            "description": "`EVALUACION_NO_ENCONTRADA`.",
+            "description": "`GRUPO_NO_ENCONTRADO`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -136,24 +193,103 @@
         }
       }
     },
-    "/evaluaciones/{idEvaluacion}/calificaciones/{boleta}": {
-      "parameters": [
-        {
-          "$ref": "#/components/parameters/IdEvaluacion"
-        },
-        {
-          "$ref": "#/components/parameters/Boleta"
-        }
-      ],
-      "put": {
+    "/calificaciones": {
+      "post": {
         "tags": [
-          "Evaluaciones"
+          "Calificaciones"
         ],
-        "operationId": "asignarCalificacion",
-        "summary": "Capturar o corregir una calificación (acta abierta)",
-        "description": "Con el acta cerrada responde 409 `ACTA_CERRADA`; se debe usar `POST /solicitudes-correccion`.",
+        "operationId": "capturarCalificacion",
+        "summary": "Capturar calificación",
         "x-roles": [
           "Docente"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "idEvaluacion",
+                  "boleta",
+                  "calificacion"
+                ],
+                "properties": {
+                  "idEvaluacion": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "boleta": {
+                    "$ref": "#/components/schemas/Boleta"
+                  },
+                  "calificacion": {
+                    "$ref": "#/components/schemas/Nota"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Calificación registrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Calificacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`CALIFICACION_INVALIDA`, `DATOS_INVALIDOS` o el alumno no está inscrito en el grupo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "description": "`CALIFICACION_DUPLICADA` (ya capturada; usar PUT) o `ACTA_CERRADA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/calificaciones/{id}": {
+      "put": {
+        "tags": [
+          "Calificaciones"
+        ],
+        "operationId": "actualizarCalificacion",
+        "summary": "Actualizar calificación (acta abierta)",
+        "x-roles": [
+          "Docente"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
         ],
         "requestBody": {
           "required": true,
@@ -166,14 +302,7 @@
                 ],
                 "properties": {
                   "calificacion": {
-                    "type": "number",
-                    "minimum": 0,
-                    "maximum": 10
-                  },
-                  "motivo": {
-                    "type": "string",
-                    "maxLength": 500,
-                    "description": "Obligatorio si es corrección."
+                    "$ref": "#/components/schemas/Nota"
                   }
                 }
               }
@@ -182,17 +311,17 @@
         },
         "responses": {
           "200": {
-            "description": "Calificación registrada.",
+            "description": "Calificación actualizada.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CalificacionAlumno"
+                  "$ref": "#/components/schemas/Calificacion"
                 }
               }
             }
           },
           "400": {
-            "description": "`CALIFICACION_INVALIDA` o `DATOS_INVALIDOS`.",
+            "description": "`CALIFICACION_INVALIDA` o `ACTA_CERRADA` (usar la corrección).",
             "content": {
               "application/json": {
                 "schema": {
@@ -208,7 +337,86 @@
             "$ref": "#/components/responses/SinPermiso"
           },
           "404": {
-            "description": "`EVALUACION_NO_ENCONTRADA` o el alumno no está en el grupo.",
+            "description": "`CALIFICACION_NO_ENCONTRADA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/evaluaciones/{idEvaluacion}/calificaciones/{boleta}": {
+      "put": {
+        "tags": [
+          "Calificaciones"
+        ],
+        "operationId": "corregirCalificacion",
+        "summary": "Corrección de calificación",
+        "description": "Corrección formal con motivo. Con acta abierta se aplica de inmediato.\nCon acta cerrada solo se aplica si existe una solicitud de corrección `AUTORIZADA`;\nsi no, responde 422 `CORRECCION_NO_AUTORIZADA`.\n",
+        "x-roles": [
+          "Docente"
+        ],
+        "parameters": [
+          {
+            "name": "idEvaluacion",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Boleta"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "calificacion",
+                  "motivo"
+                ],
+                "properties": {
+                  "calificacion": {
+                    "$ref": "#/components/schemas/Nota"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Corrección aplicada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Calificacion"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`CALIFICACION_NO_ENCONTRADA`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -217,8 +425,8 @@
               }
             }
           },
-          "409": {
-            "description": "`ACTA_CERRADA`.",
+          "422": {
+            "description": "`CALIFICACION_INVALIDA` o `CORRECCION_NO_AUTORIZADA` (acta cerrada sin autorización).",
             "content": {
               "application/json": {
                 "schema": {
@@ -233,10 +441,10 @@
     "/solicitudes-correccion": {
       "post": {
         "tags": [
-          "Correcciones"
+          "Calificaciones"
         ],
         "operationId": "solicitarCorreccion",
-        "summary": "Pedir autorización para corregir con acta cerrada",
+        "summary": "Pedir autorización para corregir con acta cerrada (Agregado)",
         "x-roles": [
           "Docente"
         ],
@@ -261,9 +469,7 @@
                     "$ref": "#/components/schemas/Boleta"
                   },
                   "calificacionNueva": {
-                    "type": "number",
-                    "minimum": 0,
-                    "maximum": 10
+                    "$ref": "#/components/schemas/Nota"
                   },
                   "motivo": {
                     "type": "string",
@@ -308,22 +514,23 @@
         }
       }
     },
-    "/solicitudes-correccion/{folio}": {
+    "/solicitudes-correccion/{id}": {
       "patch": {
         "tags": [
-          "Correcciones"
+          "Calificaciones"
         ],
         "operationId": "resolverCorreccion",
-        "summary": "Autorizar o rechazar la corrección",
-        "description": "Si se autoriza, se actualiza la calificación.",
+        "summary": "Autorizar o rechazar la corrección (Agregado)",
+        "description": "Si se autoriza, el docente ya puede aplicar la corrección con el PUT de corrección.",
         "x-roles": [
           "Administrador"
         ],
         "parameters": [
           {
-            "name": "folio",
+            "name": "id",
             "in": "path",
             "required": true,
+            "description": "Folio de la solicitud.",
             "schema": {
               "type": "string"
             }
@@ -366,6 +573,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
           "401": {
             "$ref": "#/components/responses/NoAutenticado"
           },
@@ -395,14 +605,14 @@
         }
       }
     },
-    "/consolidaciones": {
+    "/resultados/consolidacion": {
       "post": {
         "tags": [
-          "Consolidación"
+          "Resultados"
         ],
-        "operationId": "consolidar",
-        "summary": "Calcular promedios y resultados del periodo",
-        "description": "Requiere que todas las actas del alcance estén cerradas.",
+        "operationId": "consolidarResultados",
+        "summary": "Consolidar resultados",
+        "description": "Calcula promedios y resultado (aprobada/reprobada). Requiere todas las actas del alcance cerradas.",
         "x-roles": [
           "Administrador"
         ],
@@ -429,8 +639,8 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Consolidación generada (estado `CONSOLIDADA`).",
+          "200": {
+            "description": "Consolidación realizada (estado `CONSOLIDADA`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -449,7 +659,7 @@
             "$ref": "#/components/responses/SinPermiso"
           },
           "409": {
-            "description": "`ACTAS_ABIERTAS` (con las actas pendientes en `campos`).",
+            "description": "`ACTAS_ABIERTAS` (actas pendientes en `campos`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -461,13 +671,13 @@
         }
       }
     },
-    "/consolidaciones/{id}/publicacion": {
+    "/resultados/consolidacion/{id}/publicacion": {
       "patch": {
         "tags": [
-          "Consolidación"
+          "Resultados"
         ],
         "operationId": "publicarResultados",
-        "summary": "Publicar resultados consolidados",
+        "summary": "Publicar resultados consolidados (Agregado)",
         "x-roles": [
           "Administrador"
         ],
@@ -523,23 +733,21 @@
       }
     },
     "/alumnos/{boleta}/calificaciones": {
-      "parameters": [
-        {
-          "$ref": "#/components/parameters/Boleta"
-        }
-      ],
       "get": {
         "tags": [
           "Resultados"
         ],
-        "operationId": "consultarCalificacionesAlumno",
-        "summary": "Calificaciones publicadas y promedio del alumno",
+        "operationId": "consultarCalificaciones",
+        "summary": "Consultar calificaciones publicadas del alumno",
         "x-roles": [
           "Alumno",
           "Administrador",
           "Servicio GC-2"
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/Boleta"
+          },
           {
             "$ref": "#/components/parameters/Periodo"
           }
@@ -561,8 +769,11 @@
           "401": {
             "$ref": "#/components/responses/NoAutenticado"
           },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
           "404": {
-            "description": "`SIN_CALIFICACIONES` (o no es la boleta del alumno).",
+            "description": "`ALUMNO_NO_ENCONTRADO` o `SIN_CALIFICACIONES`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -584,42 +795,32 @@
         "description": "Access Token emitido por el User Pool de Amazon Cognito (ver GC-1), vigencia 30 min.\nAPI Gateway valida firma, `exp`, `iss`, `token_use = access` y `client_id`.\nLas llamadas entre servicios usan un App Client M2M (client credentials) del mismo User Pool.\n"
       }
     },
-    "parameters": {
-      "IdEvaluacion": {
-        "name": "idEvaluacion",
-        "in": "path",
-        "required": true,
-        "schema": {
-          "type": "integer",
-          "format": "int64"
-        }
-      },
-      "Periodo": {
-        "name": "periodo",
-        "in": "query",
-        "required": false,
-        "description": "Clave del periodo escolar (ej. 2027-1).",
-        "schema": {
-          "$ref": "#/components/schemas/Periodo"
-        }
-      },
-      "Boleta": {
-        "name": "boleta",
-        "in": "path",
-        "required": true,
-        "description": "Número de boleta del alumno (username en Cognito).",
-        "schema": {
-          "$ref": "#/components/schemas/Boleta"
-        }
-      }
-    },
     "schemas": {
-      "Evaluacion": {
+      "Nota": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 10,
+        "multipleOf": 0.1
+      },
+      "EvaluacionNueva": {
         "type": "object",
+        "required": [
+          "idGrupo",
+          "claveMateria",
+          "periodo",
+          "nombre",
+          "ponderacion"
+        ],
         "properties": {
-          "idEvaluacion": {
+          "idGrupo": {
             "type": "integer",
             "format": "int64"
+          },
+          "claveMateria": {
+            "type": "string"
+          },
+          "periodo": {
+            "$ref": "#/components/schemas/Periodo"
           },
           "nombre": {
             "type": "string",
@@ -627,19 +828,35 @@
           },
           "ponderacion": {
             "type": "number",
-            "minimum": 0,
+            "minimum": 1,
             "maximum": 100
-          },
-          "estadoActa": {
-            "type": "string",
-            "enum": [
-              "ABIERTA",
-              "CERRADA"
-            ]
           }
         }
       },
-      "CalificacionAlumno": {
+      "Evaluacion": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "idEvaluacion": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "estadoActa": {
+                "type": "string",
+                "enum": [
+                  "ABIERTA",
+                  "CERRADA"
+                ]
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/EvaluacionNueva"
+          }
+        ]
+      },
+      "AlumnoInscrito": {
         "type": "object",
         "properties": {
           "boleta": {
@@ -648,15 +865,41 @@
           "nombreCompleto": {
             "type": "string"
           },
+          "idCalificacion": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
           "calificacion": {
             "type": "number",
-            "minimum": 0,
-            "maximum": 10,
-            "nullable": true
+            "nullable": true,
+            "description": "null si aún no se captura."
+          }
+        }
+      },
+      "Calificacion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "idEvaluacion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "boleta": {
+            "$ref": "#/components/schemas/Boleta"
+          },
+          "calificacion": {
+            "$ref": "#/components/schemas/Nota"
           },
           "fechaRegistro": {
             "type": "string",
-            "format": "date-time",
+            "format": "date-time"
+          },
+          "modificadaPor": {
+            "type": "string",
             "nullable": true
           }
         }
@@ -664,8 +907,9 @@
       "SolicitudCorreccion": {
         "type": "object",
         "properties": {
-          "folio": {
-            "type": "string"
+          "id": {
+            "type": "string",
+            "description": "Folio."
           },
           "idEvaluacion": {
             "type": "integer",
@@ -747,6 +991,9 @@
                 "nombre": {
                   "type": "string"
                 },
+                "ponderacion": {
+                  "type": "number"
+                },
                 "calificacion": {
                   "type": "number"
                 }
@@ -816,6 +1063,26 @@
         "type": "string",
         "pattern": "^\\d{10}$",
         "example": "2027630001"
+      }
+    },
+    "parameters": {
+      "Periodo": {
+        "name": "periodo",
+        "in": "query",
+        "required": false,
+        "description": "Clave del periodo escolar (ej. 2027-1).",
+        "schema": {
+          "$ref": "#/components/schemas/Periodo"
+        }
+      },
+      "Boleta": {
+        "name": "boleta",
+        "in": "path",
+        "required": true,
+        "description": "Número de boleta del alumno (username en Cognito).",
+        "schema": {
+          "$ref": "#/components/schemas/Boleta"
+        }
       }
     },
     "responses": {

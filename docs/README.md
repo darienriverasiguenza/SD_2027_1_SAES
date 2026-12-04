@@ -6,17 +6,26 @@ Un archivo **OpenAPI 3.0 en JSON** por grupo de capacidades. Cada archivo es ind
 (incluye seguridad, error estándar y esquemas comunes), así que se puede abrir directo en
 [Swagger Editor](https://editor.swagger.io), importar en Postman o usar para generar código.
 
-| Archivo | Recursos |
-|---|---|
-| `GC-1_IdentidadAcceso.json` | `/auth/me` (login, refresh, reset y logout son de Cognito) |
-| `GC-2_GestionAlumnos.json` | `/alumnos`, `/alumnos/{boleta}`, `/expediente`, `/situacion` |
-| `GC-3_GestionDocentes.json` | `/docentes`, `/carga-academica`, `/asignaciones` |
-| `GC-4_OfertaAcademica.json` | `/materias`, `/grupos`, `/grupos/{id}/cupo`, `/horarios`, `/oferta-academica` |
-| `GC-5_Inscripciones.json` | `/inscripciones`, `/reinscripciones`, `/movimientos-academicos` |
-| `GC-6_EvaluacionCalificaciones.json` | `/evaluaciones`, `/solicitudes-correccion`, `/consolidaciones`, `/alumnos/{boleta}/calificaciones` |
+Las rutas, métodos y códigos HTTP siguen el documento **`Grupos de capacidades.pdf`**, con dos decisiones del equipo:
+
+1. **Login con Cognito directo.** Iniciar sesión, cerrar sesión y recuperar contraseña
+   (`/api/auth/login`, `/logout`, `/recuperacion` en el PDF) se hacen contra Amazon Cognito con Amplify;
+   el SAES no tiene rutas propias para eso.
+2. **El alumno se identifica con `{boleta}`** donde el PDF dice `{id}` / `alumnoId`.
+
+Las operaciones que no están en el PDF pero las requiere un diagrama de secuencia llevan **(Agregado)** en su `summary`.
+
+| Archivo | PDF | Agregadas |
+|---|---|---|
+| `GC-1_IdentidadAcceso.json` | `GET /roles`, `PUT /roles/{id}/permisos` | `GET /auth/me` |
+| `GC-2_GestionAlumnos.json` | las 6 | — |
+| `GC-3_GestionDocentes.json` | las 6 | `GET /asignaciones/{id}` |
+| `GC-4_OfertaAcademica.json` | las 7 | `GET /materias/{clave}`, `GET /grupos/{id}/cupo`, `GET /oferta-academica` |
+| `GC-5_Inscripciones.json` | las 12 | — |
+| `GC-6_EvaluacionCalificaciones.json` | las 7 | `GET /evaluaciones`, `POST`/`PATCH /solicitudes-correccion`, `PATCH /resultados/consolidacion/{id}/publicacion` |
 
 Cada operación indica en `x-roles` qué grupos de Cognito pueden llamarla
-(`Servicio GC-N` = llamada entre servicios con token M2M).
+(`Servicio GC-N` = llamada entre servicios con token M2M). GC-7 a GC-11 aún no tienen contrato JSON.
 
 ## Diagramas de secuencia (`GC-N/`)
 

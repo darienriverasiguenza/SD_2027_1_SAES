@@ -7,6 +7,7 @@ actor "Usuario\n(Alumno / Docente / Administrador)" as U
 participant "Aplicación Web\n(SPA + Amplify Auth)" as FE
 participant "Amazon Cognito\n(User Pool)" as COG
 participant "Backend (API)" as BE
+database "Base de datos\n(Amazon RDS)" as DB
 
 note over COG
   Configuración MVP (GC-01):
@@ -15,6 +16,8 @@ note over COG
   App Client público (sin secret): SRP + Refresh Token
   Access Token / ID Token = 30 min
   Recuperación de contraseña por correo verificado
+  Login, logout y recuperación (PDF: /api/auth/login, /logout,
+  /recuperacion) se resuelven con Cognito directo, sin ruta propia
 end note
 
 group #F0F4F8 Fase 1: Autenticación (Amplify + SRP, sin Hosted UI)
@@ -45,8 +48,9 @@ group #EBF8F2 Fase 2: Redirección a la pantalla del rol
         COG --> BE : Llaves públicas (JWKS)
     end
     BE -> BE : Valida firma RS256, exp, iss (User Pool),\ntoken_use = access y client_id
-    BE -> BE : Lee cognito:groups y lo traduce a rol,\npermisos estáticos y ruta de inicio
-    BE --> FE : 200 OK {rol, rutaInicio}
+    BE -> DB : Consultar permisos del rol (cognito:groups)
+    DB --> BE : permisos[]
+    BE --> FE : 200 OK {rol, rutaInicio, permisos[]}
     FE --> U : Navega a la pantalla del rol\n(/alumno, /docente o /admin)
 end
 
@@ -106,5 +110,25 @@ group #F5F5F5 Fase 6: Cierre de sesión
     COG --> FE : 200 OK (Refresh Tokens invalidados)
     FE -> FE : Elimina la sesión local
     FE --> U : Redirige al login
+end
+
+group #EEF6FF Fase 7: Roles y permisos (Administrador)
+    U -> FE : Abre «Roles y permisos»
+    FE -> BE : GET /api/v1/roles
+    BE -> DB : Consultar roles y permisos
+    DB --> BE : roles[]
+    BE --> FE : 200 OK [{id, descripcion, permisos[]}]
+    U -> FE : Modifica los permisos de un rol
+    FE -> BE : PUT /api/v1/roles/{id}/permisos\n{permisos[]}
+    alt Rol existe y permisos válidos
+        BE -> DB : Reemplazar permisos del rol
+        BE --> FE : 200 OK {id, permisos[]}
+    else Permiso desconocido o datos inválidos
+        BE --> FE : 400 PERMISO_DESCONOCIDO
+    else Rol no existe
+        BE --> FE : 404 ROL_NO_ENCONTRADO
+    else El usuario no es Administrador
+        BE --> FE : 403 SIN_PERMISO
+    end
 end
 @enduml
