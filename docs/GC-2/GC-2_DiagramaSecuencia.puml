@@ -19,7 +19,7 @@ legend top right
   ⇠ Respuesta: código HTTP y {campos JSON}
   Todo error regresa {codigo, mensaje, campos}
   Las respuestas de las Lambdas regresan a través de API Gateway
-  «Validar token» regresa {usuario_id, rol, boleta}
+  «Validar token» regresa {usuarioId, rol, boleta}
   Encabezados: Authorization: Bearer <token> y Content-Type: application/json
   Rutas y códigos iguales al contrato de la API
 endlegend
@@ -50,7 +50,7 @@ deactivate WEB
 
 GES -> WEB : Capturar los datos del alumno
 activate WEB
-WEB -> API : POST /api/v1/alumnos\n<size:10>{nombre, primer_apellido, segundo_apellido, curp, fecha_nacimiento, correo}</size>
+WEB -> API : POST /api/v1/alumnos\n<size:10>{nombre, primerApellido, segundoApellido, curp, fechaNacimiento, correo}</size>
 activate API
 API -> GC1 : Validar token y permiso
 API -> GC2 : Invocar «registrar alumno»
@@ -72,12 +72,12 @@ else Datos válidos
     else Sin coincidencias
         GC2 -> GC2 : Generar número de boleta
         GC2 -> DB : Insertar alumno (Regular), crear expediente\ny primer registro del historial
-        DB --> GC2 : {id, boleta, fecha_registro}
+        DB --> GC2 : {id, boleta, fechaRegistro}
         note right of DB
           curp es UNIQUE: si dos registros llegan
           a la vez, el segundo responde 409.
         end note
-        GC2 --> WEB : 201 Created\n<size:10>{id, boleta, situacion_actual, fecha_registro}</size>
+        GC2 --> WEB : 201 Created\n<size:10>{id, boleta, situacionActual, fechaRegistro}</size>
         WEB --> GES : Mostrar confirmación y número de boleta
     end
 end
@@ -104,7 +104,7 @@ else Con permiso
     GC2 -> DB : Consultar por criterio
     activate DB
     DB --> GC2 : 0 o más filas
-    GC2 --> WEB : 200 OK\n<size:10>[{id, boleta, nombre, primer_apellido, segundo_apellido, curp, situacion_actual}]</size>\n<size:10>lista vacía [] si no hay coincidencias</size>
+    GC2 --> WEB : 200 OK\n<size:10>[{id, boleta, nombre, primerApellido, segundoApellido, curp, situacionActual}]</size>\n<size:10>lista vacía [] si no hay coincidencias</size>
     WEB --> GES : Mostrar la lista de alumnos
 end
 deactivate DB
@@ -130,7 +130,7 @@ alt El alumno no existe
     GC2 --> WEB : 404 Not Found\n<size:10>{codigo: ALUMNO_NO_ENCONTRADO, mensaje, campos}</size>
     WEB --> GES : Mostrar «Alumno no encontrado»
 else El alumno existe
-    GC2 --> WEB : 200 OK\n<size:10>{id, boleta, nombre, primer_apellido, segundo_apellido, curp, fecha_nacimiento,</size>\n<size:10>correo, telefono, domicilio{…}, situacion_actual, fecha_registro, historial_situacion[]}</size>
+    GC2 --> WEB : 200 OK\n<size:10>{id, boleta, nombre, primerApellido, segundoApellido, curp, fechaNacimiento,</size>\n<size:10>correo, telefono, domicilio{…}, situacionActual, fechaRegistro, historialSituacion[]}</size>
     WEB --> GES : Mostrar la ficha con su situación e historial
 end
 deactivate DB
@@ -143,10 +143,10 @@ deactivate WEB
 
 alt 5. El alumno actualiza sus datos de contacto
     ALU -> WEB : Modificar correo, teléfono o domicilio
-    WEB -> API : PUT /api/v1/alumnos/{boleta}\n<size:10>{correo, telefono, domicilio{calle, numero_exterior, numero_interior,</size>\n<size:10>colonia, codigo_postal, municipio_alcaldia, entidad}}</size>
+    WEB -> API : PUT /api/v1/alumnos/{boleta}\n<size:10>{correo, telefono, domicilio{calle, numeroExterior, numeroInterior,</size>\n<size:10>colonia, codigoPostal, municipioAlcaldia, entidad}}</size>
 else 6. El administrador actualiza datos y expediente
     GES -> WEB : Modificar los datos del alumno y su expediente
-    WEB -> API : PUT /api/v1/alumnos/{boleta}\n<size:10>{nombre, primer_apellido, segundo_apellido, curp, fecha_nacimiento, correo, telefono,</size>\n<size:10>domicilio{…}, expediente{documentos[{documento_id, tipo_documento}]}}</size>
+    WEB -> API : PUT /api/v1/alumnos/{boleta}\n<size:10>{nombre, primerApellido, segundoApellido, curp, fechaNacimiento, correo, telefono,</size>\n<size:10>domicilio{…}, expediente{documentos[{documentoId, tipoDocumento}]}}</size>
 end
 API -> GC1 : Validar token y permiso
 API -> GC2 : Invocar «actualizar alumno»
@@ -156,12 +156,12 @@ activate DB
 DB --> GC2 : 0 filas o datos actuales
 alt No existe, o el alumno no es el dueño del perfil
     GC2 --> WEB : 404 Not Found\n<size:10>{codigo: ALUMNO_NO_ENCONTRADO, mensaje, campos}</size>
-else Campo protegido, formato inválido, correo de otro alumno o documento_id inexistente
+else Campo protegido, formato inválido, correo de otro alumno o documentoId inexistente
     GC2 --> WEB : 400 Bad Request\n<size:10>{codigo: DATOS_INVALIDOS, mensaje, campos}</size>
 else Datos válidos
     GC2 -> DB : Actualizar solo los campos permitidos al rol
     DB --> GC2 : 1 fila actualizada
-    GC2 --> WEB : 200 OK\n<size:10>alumno: {id, boleta, correo, telefono, domicilio{…}}</size>\n<size:10>administrador: {id, boleta, nombre, …, situacion_actual, expediente{documentos[]}}</size>
+    GC2 --> WEB : 200 OK\n<size:10>alumno: {id, boleta, correo, telefono, domicilio{…}}</size>\n<size:10>administrador: {id, boleta, nombre, …, situacionActual, expediente{documentos[]}}</size>
 end
 note right of DB
   El alumno solo cambia correo, telefono y domicilio.
@@ -206,7 +206,7 @@ else Con permiso
             GC6 --> GC2 : 200 OK\n<size:10>[calificaciones según el esquema de GC-6]</size>
         end
         GC2 -> GC2 : Integrar calificaciones y calcular\ndocumentos faltantes y expediente completo
-        GC2 --> WEB : 200 OK\n<size:10>{id, boleta, situacion_actual, documentos[], documentos_faltantes[],</size>\n<size:10>expediente_completo, calificaciones[]}</size>
+        GC2 --> WEB : 200 OK\n<size:10>{id, boleta, situacionActual, documentos[], documentosFaltantes[],</size>\n<size:10>expedienteCompleto, calificaciones[]}</size>
         WEB --> GES : Mostrar documentos, faltantes y calificaciones
     end
 end
@@ -222,18 +222,18 @@ deactivate WEB
 
 GES -> WEB : Elegir la nueva situación\ny capturar el motivo
 activate WEB
-WEB -> API : PATCH /api/v1/alumnos/{boleta}/situacion\n<size:10>{situacion_nueva, motivo}</size>
+WEB -> API : PATCH /api/v1/alumnos/{boleta}/situacion\n<size:10>{situacionNueva, motivo}</size>
 activate API
 API -> GC1 : Validar token y permiso
 note right of GC1
   Solo el administrador cambia la situación.
-  El contrato del PATCH no define 403 (pendiente).
+  Otro rol recibe 403 SIN_PERMISO.
 end note
 API -> GC2 : Invocar «actualizar situación»
 activate GC2
 GC2 -> DB : Consultar alumno y situación actual
 activate DB
-DB --> GC2 : 0 filas o {situacion_actual}
+DB --> GC2 : 0 filas o {situacionActual}
 alt El alumno no existe
     GC2 --> WEB : 404 Not Found\n<size:10>{codigo: ALUMNO_NO_ENCONTRADO, mensaje, campos}</size>
     WEB --> GES : Mostrar «Alumno no encontrado»
@@ -246,7 +246,7 @@ else Cambio no permitido (p. ej. baja definitiva)
 else Cambio válido
     GC2 -> DB : Actualizar situación y agregar al historial\n(una sola transacción)
     DB --> GC2 : Situación e historial guardados
-    GC2 --> WEB : 200 OK\n<size:10>{id, boleta, situacion_anterior, situacion_actual, motivo,</size>\n<size:10>fecha_cambio, cambiado_por, historial[]}</size>
+    GC2 --> WEB : 200 OK\n<size:10>{id, boleta, situacionAnterior, situacionActual, motivo,</size>\n<size:10>fechaCambio, cambiadoPor, historial[]}</size>
     WEB --> GES : Mostrar la nueva situación y el historial
 end
 deactivate DB
@@ -270,8 +270,8 @@ alt El alumno no existe
     GC2 --> GC5 : 404 Not Found\n<size:10>{codigo: ALUMNO_NO_ENCONTRADO, mensaje, campos}</size>
     GC5 -> GC5 : No inscribir al alumno
 else El alumno existe
-    GC2 --> GC5 : 200 OK\n<size:10>{id, boleta, nombre, primer_apellido, segundo_apellido, curp, …, situacion_actual}</size>
-    GC5 -> GC5 : Decidir con situacion_actual\nsi puede inscribirse
+    GC2 --> GC5 : 200 OK\n<size:10>{id, boleta, nombre, primerApellido, segundoApellido, curp, …, situacionActual}</size>
+    GC5 -> GC5 : Decidir con situacionActual\nsi puede inscribirse
 end
 deactivate DB
 deactivate GC2
@@ -295,7 +295,7 @@ alt No existe o no es su propio perfil
     GC2 --> WEB : 404 Not Found\n<size:10>{codigo: ALUMNO_NO_ENCONTRADO, mensaje, campos}</size>
     WEB --> ALU : Mostrar «Alumno no encontrado»
 else Es su propio perfil
-    GC2 --> WEB : 200 OK\n<size:10>{id, boleta, nombre, primer_apellido, segundo_apellido, …, situacion_actual, historial_situacion[]}</size>
+    GC2 --> WEB : 200 OK\n<size:10>{id, boleta, nombre, primerApellido, segundoApellido, …, situacionActual, historialSituacion[]}</size>
     WEB --> ALU : Mostrar su situación administrativa\ny su historial
 end
 note right of DB

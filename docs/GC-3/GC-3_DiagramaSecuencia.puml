@@ -74,10 +74,10 @@ end
 
 A -> I: Seleccionar asignar docente
 I --> A: Solicitar docente, materia y grupo
-A -> I: Capturar datos de asignación\n{idDocente, idMateria, idGrupo}
-I -> S: POST /api/v1/asignaciones\n{idDocente, idMateria, idGrupo}
+A -> I: Capturar datos de asignación\n{idDocente, claveMateria, idGrupo}
+I -> S: POST /api/v1/asignaciones\n{idDocente, claveMateria, idGrupo}
 S -> S: Validar información
-S -> BD: Registrar asignación\n{idDocente, idMateria, idGrupo}
+S -> BD: Registrar asignación\n{idDocente, claveMateria, idGrupo}
 
 alt Asignación exitosa
     BD --> S: Confirmar registro\n{idAsignacion}
@@ -93,13 +93,13 @@ end
 
 == Consulta de asignaciones ==
 
-A -> I: Seleccionar consultar asignaciones\n{idDocente, idMateria, idGrupo}
-I -> S: GET /api/v1/asignaciones\n{idDocente, idMateria, idGrupo}
-S -> BD: Buscar asignaciones\n{idDocente, idMateria, idGrupo}
-BD --> S: Devolver lista de asignaciones\n{idAsignacion, idDocente, idMateria, idGrupo}
+A -> I: Seleccionar consultar asignaciones\n{idDocente, claveMateria, idGrupo}
+I -> S: GET /api/v1/asignaciones?idDocente&claveMateria&idGrupo
+S -> BD: Buscar asignaciones\n{idDocente, claveMateria, idGrupo}
+BD --> S: Devolver lista de asignaciones\n{idAsignacion, idDocente, claveMateria, idGrupo}
 
 alt Consulta exitosa
-    S --> I: 200 - Lista de asignaciones\n{idAsignacion, idDocente, idMateria, idGrupo}
+    S --> I: 200 - Lista de asignaciones\n{idAsignacion, idDocente, claveMateria, idGrupo}
     I --> A: Mostrar asignaciones
 else No autenticado
     S --> I: 401 - No autenticado\n{codigo, mensaje, campos}
@@ -112,16 +112,16 @@ end
 == Actualización de asignación ==
 
 A -> I: Seleccionar asignación\n{idAsignacion}
-I -> S: Consultar información de asignación\n{idAsignacion}
+I -> S: GET /api/v1/asignaciones/{id}
 S -> BD: Buscar asignación\n{idAsignacion}
-BD --> S: Devolver datos actuales\n{idAsignacion, idDocente, idMateria, idGrupo}
-S --> I: Mostrar información\n{idAsignacion, idDocente, idMateria, idGrupo}
+BD --> S: Devolver datos actuales\n{idAsignacion, idDocente, claveMateria, idGrupo}
+S --> I: Mostrar información\n{idAsignacion, idDocente, claveMateria, idGrupo}
 I --> A: Mostrar datos actuales
 
-A -> I: Modificar asignación\n{idDocente, idMateria, idGrupo}
-I -> S: PUT /api/v1/asignaciones/{id}\n{idDocente, idMateria, idGrupo}
+A -> I: Modificar asignación\n{idDocente, claveMateria, idGrupo}
+I -> S: PUT /api/v1/asignaciones/{id}\n{idDocente, claveMateria, idGrupo}
 S -> S: Validar cambios
-S -> BD: Actualizar asignación\n{idAsignacion, idDocente, idMateria, idGrupo}
+S -> BD: Actualizar asignación\n{idAsignacion, idDocente, claveMateria, idGrupo}
 
 alt Actualización exitosa
     BD --> S: Confirmar modificación\n{idAsignacion}

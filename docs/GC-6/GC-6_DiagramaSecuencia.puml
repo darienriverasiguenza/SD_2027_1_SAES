@@ -23,14 +23,14 @@ COG --> SGE : Tokens con cognito:groups = Docente
 alt Credenciales validas
     SGE --> Prof : Acceso al sistema
     Prof -> SGE : Seleccionar grupo, materia y periodo
-    SGE -> ModEval : Solicitar evaluaciones del curso
+    SGE -> ModEval : GET /api/v1/evaluaciones\n?idGrupo&claveMateria&periodo
     ModEval -> DB : Consultar evaluaciones configuradas
     DB --> ModEval : Evaluaciones registradas
     ModEval --> SGE : Mostrar evaluaciones
     SGE --> Prof : Mostrar lista de evaluaciones
 
     Prof -> SGE : Seleccionar evaluacion
-    SGE -> ModEval : Consultar alumnos del grupo
+    SGE -> ModEval : GET /api/v1/evaluaciones/{idEvaluacion}/calificaciones
     ModEval -> DB : Obtener lista de alumnos
     DB --> ModEval : Lista de alumnos
     ModEval --> SGE : Mostrar alumnos
@@ -38,7 +38,7 @@ alt Credenciales validas
 
     loop Por cada alumno
         Prof -> SGE : Capturar calificacion
-        SGE -> ModCal : Validar calificacion
+        SGE -> ModCal : PUT /api/v1/evaluaciones/{idEvaluacion}/calificaciones/{boleta}\n{calificacion}
 
         alt Calificacion valida
             ModCal -> DB : Guardar calificacion
@@ -54,14 +54,14 @@ alt Credenciales validas
     == Correccion de calificaciones registradas ==
 
     Prof -> SGE : Solicitar correccion de calificacion
-    SGE -> ModCal : Consultar calificacion registrada
+    SGE -> ModCal : GET /api/v1/evaluaciones/{idEvaluacion}/calificaciones
     ModCal -> DB : Buscar calificacion del alumno
     DB --> ModCal : Devolver calificacion actual
     ModCal --> SGE : Mostrar calificacion registrada
     SGE --> Prof : Mostrar calificacion actual
 
     Prof -> SGE : Enviar nueva calificacion y motivo
-    SGE -> ModCal : Validar solicitud de correccion
+    SGE -> ModCal : PUT /api/v1/evaluaciones/{idEvaluacion}/calificaciones/{boleta}\n{calificacion, motivo}
     ModCal -> DB : Consultar estado del acta
     DB --> ModCal : Devolver estado del acta
 
@@ -79,12 +79,12 @@ alt Credenciales validas
         end
 
     else Acta cerrada
-        ModCal --> SGE : Rechazar modificacion directa
+        ModCal --> SGE : 409 ACTA_CERRADA
         SGE --> Prof : Solicitar autorizacion de Gestion Escolar
 
-        Prof -> SGE : Enviar solicitud de autorizacion
+        Prof -> SGE : POST /api/v1/solicitudes-correccion\n{idEvaluacion, boleta, calificacionNueva, motivo}
         SGE --> Gestion : Solicitar autorizacion para modificar acta
-        Gestion --> SGE : Autorizar o rechazar correccion
+        Gestion -> SGE : PATCH /api/v1/solicitudes-correccion/{folio}\n{decision, observaciones}
 
         alt Correccion autorizada
             SGE -> ModCal : Habilitar correccion
@@ -110,7 +110,7 @@ COG --> SGE : Tokens con cognito:groups = Administrador
 alt Credenciales validas
     SGE --> Gestion : Acceso al sistema
     Gestion -> SGE : Solicitar consolidacion
-    SGE -> ModCon : Consolidar calificaciones
+    SGE -> ModCon : POST /api/v1/consolidaciones\n{periodo, claveMateria}
     ModCon -> DB : Consultar calificaciones y estado de actas
     DB --> ModCon : Calificaciones y actas registradas
 
@@ -122,11 +122,11 @@ alt Credenciales validas
         SGE --> Gestion : Mostrar consolidacion academica
 
         Gestion -> SGE : Publicar resultados
-        SGE -> DB : Actualizar estado de publicacion
+        SGE -> DB : PATCH /api/v1/consolidaciones/{id}/publicacion\n(estado = PUBLICADA)
         DB --> SGE : Publicacion confirmada
         SGE --> Gestion : Resultados publicados
     else Actas pendientes o abiertas
-        ModCon --> SGE : Notificar error por actas abiertas
+        ModCon --> SGE : 409 ACTAS_ABIERTAS
         SGE --> Gestion : Mostrar error de actas pendientes
     end
 else Credenciales invalidas

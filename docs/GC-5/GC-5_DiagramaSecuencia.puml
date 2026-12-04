@@ -31,7 +31,7 @@ API -> VAL: consultarElegibilidad(boleta, tipoProceso)
 VAL -> G2: GET /api/v1/alumnos/{boleta}
 
 alt Alumno existe
-    G2 --> VAL: 200 {boleta, ..., situacion_actual}
+    G2 --> VAL: 200 {boleta, ..., situacionActual}
     VAL -> G10: GET /api/v1/periodos
     G10 --> VAL: PeriodoEscolar (clave, inicio, fin, vigente)
     VAL -> G7: GET /api/v1/alumnos/{boleta}/situacion-academica
@@ -42,7 +42,7 @@ alt Alumno existe
         BD --> VAL: CitaReinscripcion (fechaHora, estado)
     end
 
-    VAL -> VAL: evaluar periodo vigente, situacion_actual,\nestatus y cita vigente
+    VAL -> VAL: evaluar periodo vigente, situacionActual,\nestatus y cita vigente
     VAL --> API: ResultadoElegibilidad (esElegible, motivo)
     API --> UI: 200 (ResultadoElegibilidad)
     UI --> Alumno: Habilitar selección o mostrar motivo
@@ -214,7 +214,7 @@ end
 
 == 8. Consultas (#3 y #8) ==
 Alumno -> UI: Consultar mis inscripciones
-UI -> API: GET /api/v1/inscripciones?boleta&periodoId
+UI -> API: GET /api/v1/inscripciones?boleta&periodo
 API -> INS: obtenerInscripciones(boleta, periodo)
 INS -> BD: consultar Inscripcion (boleta, con Grupo y Materia)
 BD --> INS: inscripciones

@@ -1,0 +1,142 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "GC-1 · Identidad y acceso",
+    "version": "1.0.0",
+    "description": "El inicio de sesión, la renovación, la recuperación de contraseña y el cierre de sesión\n**no son rutas del SAES**: el frontend los hace directo contra Amazon Cognito con Amplify\n(`signIn`, `confirmSignIn`, `fetchAuthSession`, `resetPassword`, `confirmResetPassword`,\n`signOut({ global: true })`). Ver el diagrama de secuencia de GC-1.\n\n**Configuración del User Pool (MVP)**\n- `username` = número de cuenta / boleta; sin auto-registro; sin IdP externos.\n- Grupos: `Alumno`, `Docente`, `Administrador`.\n- App Client público (sin secret) con `ALLOW_USER_SRP_AUTH` y `ALLOW_REFRESH_TOKEN_AUTH`.\n- Access Token e ID Token: 30 min.\n- Recuperación de contraseña por correo verificado.\n- App Client M2M (client credentials) para llamadas entre servicios.\n\nEste contrato solo define el primer servicio del SAES después de Cognito.\n"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "cognito": []
+    }
+  ],
+  "paths": {
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "Sesión"
+        ],
+        "operationId": "obtenerSesion",
+        "summary": "Rol y pantalla de inicio del usuario autenticado",
+        "description": "Valida el Access Token (JWKS de Cognito) y traduce `cognito:groups` a rol,\npermisos y ruta de inicio. El frontend lo llama justo después de `signIn()`.\n",
+        "x-roles": [
+          "Alumno",
+          "Docente",
+          "Administrador"
+        ],
+        "responses": {
+          "200": {
+            "description": "Sesión válida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sesion"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "cognito": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Access Token emitido por el User Pool de Amazon Cognito (ver GC-1), vigencia 30 min.\nAPI Gateway valida firma, `exp`, `iss`, `token_use = access` y `client_id`.\nLas llamadas entre servicios usan un App Client M2M (client credentials) del mismo User Pool.\n"
+      }
+    },
+    "schemas": {
+      "Sesion": {
+        "type": "object",
+        "required": [
+          "rol",
+          "rutaInicio"
+        ],
+        "properties": {
+          "rol": {
+            "$ref": "#/components/schemas/Rol"
+          },
+          "rutaInicio": {
+            "type": "string",
+            "enum": [
+              "/alumno",
+              "/docente",
+              "/admin"
+            ]
+          }
+        }
+      },
+      "Rol": {
+        "type": "string",
+        "enum": [
+          "Alumno",
+          "Docente",
+          "Administrador"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "codigo",
+          "mensaje",
+          "campos"
+        ],
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "description": "Código estable para el frontend (ej. DATOS_INVALIDOS).",
+            "example": "DATOS_INVALIDOS"
+          },
+          "mensaje": {
+            "type": "string",
+            "example": "Hay campos con errores."
+          },
+          "campos": {
+            "type": "array",
+            "description": "Campos con error; vacío si el error no es de un campo.",
+            "items": {
+              "type": "object",
+              "required": [
+                "campo",
+                "mensaje"
+              ],
+              "properties": {
+                "campo": {
+                  "type": "string",
+                  "example": "curp"
+                },
+                "mensaje": {
+                  "type": "string",
+                  "example": "La CURP no tiene un formato válido."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "NoAutenticado": {
+        "description": "Token ausente, vencido o inválido.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}
