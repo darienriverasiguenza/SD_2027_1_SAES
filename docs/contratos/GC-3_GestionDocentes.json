@@ -586,7 +586,7 @@
                       "horarios": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/components/schemas/Sesion"
+                          "$ref": "#/components/schemas/SesionHorario"
                         }
                       }
                     }
@@ -653,7 +653,7 @@
           "SABADO"
         ]
       },
-      "Sesion": {
+      "SesionHorario": {
         "type": "object",
         "required": [
           "dia",

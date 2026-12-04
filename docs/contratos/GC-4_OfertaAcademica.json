@@ -526,7 +526,7 @@
                         }
                       },
                       {
-                        "$ref": "#/components/schemas/Sesion"
+                        "$ref": "#/components/schemas/SesionHorario"
                       }
                     ]
                   }
@@ -573,7 +573,7 @@
                     "type": "array",
                     "minItems": 1,
                     "items": {
-                      "$ref": "#/components/schemas/Sesion"
+                      "$ref": "#/components/schemas/SesionHorario"
                     }
                   }
                 }
@@ -596,7 +596,7 @@
                     "sesiones": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/Sesion"
+                        "$ref": "#/components/schemas/SesionHorario"
                       }
                     }
                   }
@@ -686,7 +686,7 @@
                                     "sesiones": {
                                       "type": "array",
                                       "items": {
-                                        "$ref": "#/components/schemas/Sesion"
+                                        "$ref": "#/components/schemas/SesionHorario"
                                       }
                                     }
                                   }
@@ -877,7 +877,7 @@
           "SABADO"
         ]
       },
-      "Sesion": {
+      "SesionHorario": {
         "type": "object",
         "required": [
           "dia",

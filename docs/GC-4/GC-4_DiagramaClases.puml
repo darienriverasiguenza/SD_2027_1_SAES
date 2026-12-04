@@ -6,6 +6,8 @@ title GC-4: Gestión de la oferta académica\n<size:11>Diagrama de clases · ser
 
 package "GC-4 · Servicios (AWS Lambda)" <<Rectangle>> {
   class MateriasService <<servicio>> {
+    -repositorio: MateriasRepositorio
+    --
     +registrarMateria(cuerpo: Materia): Materia
     <size:9><color:#5B6B7F>POST /api/v1/materias → 201 · Administrador</color></size>
     ..
@@ -16,6 +18,8 @@ package "GC-4 · Servicios (AWS Lambda)" <<Rectangle>> {
     <size:9><color:#5B6B7F>GET /api/v1/materias/{clave} → 200 · Administrador, Docente, Alumno</color></size>
   }
   class GruposService <<servicio>> {
+    -repositorio: GruposRepositorio
+    --
     +consultarGrupos(claveMateria?: String, periodo?: Periodo): List<Grupo>
     <size:9><color:#5B6B7F>GET /api/v1/grupos → 200 · Administrador, Docente, Alumno, Servicio GC-5</color></size>
     ..
@@ -23,6 +27,8 @@ package "GC-4 · Servicios (AWS Lambda)" <<Rectangle>> {
     <size:9><color:#5B6B7F>POST /api/v1/grupos → 201 · Administrador</color></size>
   }
   class CuposService <<servicio>> {
+    -repositorio: CuposRepositorio
+    --
     +consultarCupo(id: Long): Cupo
     <size:9><color:#5B6B7F>GET /api/v1/grupos/{id}/cupo → 200 · Administrador, Docente, Alumno, Servicio GC-5</color></size>
     ..
@@ -33,6 +39,8 @@ package "GC-4 · Servicios (AWS Lambda)" <<Rectangle>> {
     <size:9><color:#5B6B7F>PATCH /api/v1/grupos/{id}/cupo → 200 · Servicio GC-5</color></size>
   }
   class HorariosService <<servicio>> {
+    -repositorio: HorariosRepositorio
+    --
     +consultarHorarios(grupoId?: Long, periodo?: Periodo): List<ConsultarHorariosResponse>
     <size:9><color:#5B6B7F>GET /api/v1/horarios → 200 · Administrador, Docente, Alumno, Servicio GC-5</color></size>
     ..
@@ -40,6 +48,8 @@ package "GC-4 · Servicios (AWS Lambda)" <<Rectangle>> {
     <size:9><color:#5B6B7F>PUT /api/v1/grupos/{id}/horario → 200 · Administrador</color></size>
   }
   class OfertaService <<servicio>> {
+    -repositorio: OfertaRepositorio
+    --
     +consultarOferta(periodo: Periodo): List<ConsultarOfertaResponse>
     <size:9><color:#5B6B7F>GET /api/v1/oferta-academica → 200 · Administrador, Docente, Alumno</color></size>
   }
@@ -92,9 +102,9 @@ package "GC-4 · DTO (JSON)" <<Rectangle>> {
     aula: String
   }
   class AsignarHorarioRequest <<dto>> {
-    sesiones: List<Sesion>
+    sesiones: List<SesionHorario>
   }
-  class Sesion <<dto>> {
+  class SesionHorario <<dto>> {
     dia: Dia
     horaInicio: String
     horaFin: String
@@ -102,7 +112,7 @@ package "GC-4 · DTO (JSON)" <<Rectangle>> {
   }
   class AsignarHorarioResponse <<dto>> {
     grupoId?: Long
-    sesiones?: List<Sesion>
+    sesiones?: List<SesionHorario>
   }
   class ConsultarOfertaResponse <<dto>> {
     clave: String
@@ -117,7 +127,7 @@ package "GC-4 · DTO (JSON)" <<Rectangle>> {
     claveGrupo: String
     periodo: Periodo
     cupoTotal: Long
-    sesiones?: List<Sesion>
+    sesiones?: List<SesionHorario>
   }
   enum Dia {
     LUNES
@@ -141,11 +151,11 @@ HorariosService ..> AsignarHorarioRequest
 HorariosService ..> AsignarHorarioResponse
 OfertaService ..> ConsultarOfertaResponse
 ConsultarHorariosResponse --> Dia
-AsignarHorarioRequest "1" *-- "0..*" Sesion
-Sesion --> Dia
-AsignarHorarioResponse "1" *-- "0..*" Sesion
+AsignarHorarioRequest "1" *-- "0..*" SesionHorario
+SesionHorario --> Dia
+AsignarHorarioResponse "1" *-- "0..*" SesionHorario
 ConsultarOfertaResponse "1" *-- "0..*" ConsultarOfertaResponseGrupo
-ConsultarOfertaResponseGrupo "1" *-- "0..*" Sesion
+ConsultarOfertaResponseGrupo "1" *-- "0..*" SesionHorario
 
 note as Errores
   Todo error responde **Error** {codigo, mensaje, campos[]}

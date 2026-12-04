@@ -6,6 +6,8 @@ title GC-6: Evaluación y calificaciones\n<size:11>Diagrama de clases · servici
 
 package "GC-6 · Servicios (AWS Lambda)" <<Rectangle>> {
   class EvaluacionesService <<servicio>> {
+    -repositorio: EvaluacionesRepositorio
+    --
     +registrarEvaluacion(cuerpo: EvaluacionNueva): Evaluacion
     <size:9><color:#5B6B7F>POST /api/v1/evaluaciones → 201 · Docente, Administrador</color></size>
     ..
@@ -16,6 +18,9 @@ package "GC-6 · Servicios (AWS Lambda)" <<Rectangle>> {
     <size:9><color:#5B6B7F>PATCH /api/v1/evaluaciones/{idEvaluacion}/acta → 200 · Docente, Administrador</color></size>
   }
   class CalificacionesService <<servicio>> {
+    -repositorio: CalificacionesRepositorio
+    -clienteGC5: ClienteGC5Inscripciones
+    --
     +consultarListaCaptura(idEvaluacion: Long): List<CalificacionAlumno>
     <size:9><color:#5B6B7F>GET /api/v1/evaluaciones/{idEvaluacion}/calificaciones → 200 · Docente, Administrador</color></size>
     ..
@@ -32,6 +37,8 @@ package "GC-6 · Servicios (AWS Lambda)" <<Rectangle>> {
     <size:9><color:#5B6B7F>PATCH /api/v1/solicitudes-correccion/{id} → 200 · Administrador</color></size>
   }
   class ResultadosService <<servicio>> {
+    -repositorio: ResultadosRepositorio
+    --
     +consolidar(cuerpo: ConsolidarRequest): Consolidacion
     <size:9><color:#5B6B7F>POST /api/v1/consolidaciones → 201 · Administrador</color></size>
     ..

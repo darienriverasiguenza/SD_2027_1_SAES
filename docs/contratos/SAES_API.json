@@ -1,0 +1,4475 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "SAES · API REST",
+    "version": "2.0.0",
+    "description": "Contrato unificado de los grupos de capacidades del SAES. Generado con `node scripts/unir_contratos.js`\na partir de `docs/contratos/GC-N_*.json`; no editar a mano.\n\n- Prefijo: `/api/v1`. JSON en `camelCase`. Alumno identificado con `{boleta}`.\n- Seguridad: `Authorization: Bearer <Access Token>` de Amazon Cognito.\n- `x-roles` en cada operación: grupos de Cognito (o servicio) que pueden llamarla.\n- Todo error regresa `{codigo, mensaje, campos[]}`."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "cognito": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "GC-1 · Sesión",
+      "description": "Primer servicio del SAES después de autenticar con Cognito."
+    },
+    {
+      "name": "GC-1 · Roles",
+      "description": "Roles (grupos de Cognito) y sus permisos."
+    },
+    {
+      "name": "GC-2 · Alumnos"
+    },
+    {
+      "name": "GC-2 · Expediente"
+    },
+    {
+      "name": "GC-2 · Situación"
+    },
+    {
+      "name": "GC-3 · Docentes"
+    },
+    {
+      "name": "GC-3 · Asignaciones"
+    },
+    {
+      "name": "GC-4 · Materias",
+      "description": "Catálogo de materias."
+    },
+    {
+      "name": "GC-4 · Grupos",
+      "description": "Grupos por materia y periodo."
+    },
+    {
+      "name": "GC-4 · Cupos",
+      "description": "Capacidad de los grupos."
+    },
+    {
+      "name": "GC-4 · Horarios",
+      "description": "Sesiones (día, hora y aula) de los grupos."
+    },
+    {
+      "name": "GC-4 · Oferta",
+      "description": "Vista integral de la oferta del periodo."
+    },
+    {
+      "name": "GC-5 · Elegibilidad",
+      "description": "Elegibilidad y validación de la carga."
+    },
+    {
+      "name": "GC-5 · Inscripciones",
+      "description": "Inscripción a grupos."
+    },
+    {
+      "name": "GC-5 · Reinscripciones",
+      "description": "Reinscripción y comprobante."
+    },
+    {
+      "name": "GC-5 · Movimientos",
+      "description": "Altas, cambios y bajas."
+    },
+    {
+      "name": "GC-6 · Evaluaciones",
+      "description": "Evaluaciones de un grupo y cierre de acta."
+    },
+    {
+      "name": "GC-6 · Calificaciones",
+      "description": "Captura, corrección y autorización de correcciones."
+    },
+    {
+      "name": "GC-6 · Resultados",
+      "description": "Consolidación, publicación y consulta."
+    }
+  ],
+  "x-tagGroups": [
+    {
+      "name": "GC-1 · Identidad y acceso",
+      "tags": [
+        "GC-1 · Sesión",
+        "GC-1 · Roles"
+      ]
+    },
+    {
+      "name": "GC-2 · Gestión de alumnos",
+      "tags": [
+        "GC-2 · Alumnos",
+        "GC-2 · Expediente",
+        "GC-2 · Situación"
+      ]
+    },
+    {
+      "name": "GC-3 · Gestión de docentes",
+      "tags": [
+        "GC-3 · Docentes",
+        "GC-3 · Asignaciones"
+      ]
+    },
+    {
+      "name": "GC-4 · Gestión de la oferta académica",
+      "tags": [
+        "GC-4 · Materias",
+        "GC-4 · Grupos",
+        "GC-4 · Cupos",
+        "GC-4 · Horarios",
+        "GC-4 · Oferta"
+      ]
+    },
+    {
+      "name": "GC-5 · Inscripciones y reinscripciones",
+      "tags": [
+        "GC-5 · Elegibilidad",
+        "GC-5 · Inscripciones",
+        "GC-5 · Reinscripciones",
+        "GC-5 · Movimientos"
+      ]
+    },
+    {
+      "name": "GC-6 · Evaluación y calificaciones",
+      "tags": [
+        "GC-6 · Evaluaciones",
+        "GC-6 · Calificaciones",
+        "GC-6 · Resultados"
+      ]
+    }
+  ],
+  "paths": {
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "GC-1 · Sesión"
+        ],
+        "operationId": "obtenerSesion",
+        "summary": "Rol, permisos y pantalla de inicio del usuario autenticado",
+        "description": "Valida el Access Token y traduce `cognito:groups`\na rol, permisos y ruta de inicio. El frontend lo llama justo después de `signIn()`.\n",
+        "x-roles": [
+          "Alumno",
+          "Docente",
+          "Administrador"
+        ],
+        "responses": {
+          "200": {
+            "description": "Sesión válida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sesion"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          }
+        },
+        "x-gc": "GC-1"
+      }
+    },
+    "/roles": {
+      "get": {
+        "tags": [
+          "GC-1 · Roles"
+        ],
+        "operationId": "consultarRoles",
+        "summary": "Consultar roles y sus permisos",
+        "x-roles": [
+          "Administrador"
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de roles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RolPermisos"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        },
+        "x-gc": "GC-1"
+      }
+    },
+    "/roles/{id}/permisos": {
+      "put": {
+        "tags": [
+          "GC-1 · Roles"
+        ],
+        "operationId": "actualizarPermisos",
+        "summary": "Reemplazar los permisos de un rol",
+        "x-roles": [
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Nombre del grupo de Cognito.",
+            "schema": {
+              "$ref": "#/components/schemas/Rol"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "permisos"
+                ],
+                "properties": {
+                  "permisos": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "$ref": "#/components/schemas/Permiso"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Permisos actualizados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolPermisos"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`DATOS_INVALIDOS` o `PERMISO_DESCONOCIDO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ROL_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-1"
+      }
+    },
+    "/alumnos": {
+      "post": {
+        "tags": [
+          "GC-2 · Alumnos"
+        ],
+        "operationId": "registrarAlumno",
+        "summary": "Registrar alumno",
+        "description": "Genera la boleta, crea el alumno en situación `REGULAR`, su expediente y el primer\nregistro del historial. `curp` y `correo` son únicos.\n",
+        "x-roles": [
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlumnoNuevo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Alumno registrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlumnoRegistrado"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "description": "`ALUMNO_DUPLICADO` (CURP ya registrada) o `CORREO_DUPLICADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-2"
+      },
+      "get": {
+        "tags": [
+          "GC-2 · Alumnos"
+        ],
+        "operationId": "consultarAlumnos",
+        "summary": "Buscar alumnos por boleta, CURP o nombre",
+        "x-roles": [
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "name": "criterio",
+            "in": "query",
+            "required": true,
+            "description": "Boleta, CURP o nombre (búsqueda parcial por nombre).",
+            "schema": {
+              "type": "string",
+              "minLength": 2
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de coincidencias (vacía si no hay).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AlumnoResumen"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        },
+        "x-gc": "GC-2"
+      }
+    },
+    "/alumnos/{boleta}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Boleta"
+        }
+      ],
+      "get": {
+        "tags": [
+          "GC-2 · Alumnos"
+        ],
+        "operationId": "consultarAlumno",
+        "summary": "Consultar alumno con su situación e historial",
+        "description": "El alumno solo puede consultar su propia boleta. GC-5 lo usa antes de inscribir.",
+        "x-roles": [
+          "Administrador",
+          "Alumno",
+          "Servicio GC-5"
+        ],
+        "responses": {
+          "200": {
+            "description": "Ficha del alumno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alumno"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO` (no existe o no es su propio perfil).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-2"
+      },
+      "put": {
+        "tags": [
+          "GC-2 · Alumnos"
+        ],
+        "operationId": "actualizarAlumno",
+        "summary": "Actualizar datos del alumno",
+        "description": "- **Alumno**: solo `correo`, `telefono` y `domicilio` (cuerpo `ContactoAlumno`).\n- **Administrador**: datos personales y documentos del expediente (cuerpo `AlumnoEdicion`).\nEnviar un campo no permitido para el rol responde 400. El PUT solo relaciona\ndocumentos ya subidos (`documentoId`).\n",
+        "x-roles": [
+          "Alumno",
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ContactoAlumno"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AlumnoEdicion"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Alumno actualizado (el alumno recibe solo sus datos de contacto).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alumno"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-2"
+      }
+    },
+    "/alumnos/{boleta}/expediente": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Boleta"
+        }
+      ],
+      "get": {
+        "tags": [
+          "GC-2 · Expediente"
+        ],
+        "operationId": "consultarExpediente",
+        "summary": "Expediente con documentos, faltantes y calificaciones",
+        "description": "Integra las calificaciones de GC-6 (`GET /alumnos/{boleta}/calificaciones`); si GC-6 responde 404 se regresa `calificaciones = []`.",
+        "x-roles": [
+          "Administrador"
+        ],
+        "responses": {
+          "200": {
+            "description": "Expediente del alumno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expediente"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-2"
+      }
+    },
+    "/alumnos/{boleta}/situacion": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Boleta"
+        }
+      ],
+      "patch": {
+        "tags": [
+          "GC-2 · Situación"
+        ],
+        "operationId": "actualizarSituacion",
+        "summary": "Cambiar la situación administrativa",
+        "description": "Actualiza la situación y agrega el cambio al historial en una sola transacción.",
+        "x-roles": [
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "situacionNueva",
+                  "motivo"
+                ],
+                "properties": {
+                  "situacionNueva": {
+                    "$ref": "#/components/schemas/Situacion"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Situación actualizada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CambioSituacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`DATOS_INVALIDOS` o `CAMBIO_NO_PERMITIDO` (ej. desde `BAJA_DEFINITIVA`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-2"
+      }
+    },
+    "/docentes": {
+      "get": {
+        "tags": [
+          "GC-3 · Docentes"
+        ],
+        "operationId": "consultarDocentes",
+        "summary": "Lista de docentes",
+        "x-roles": [
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "name": "estatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/EstatusDocente"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de docentes (vacía si no hay).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Docente"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        },
+        "x-gc": "GC-3"
+      }
+    },
+    "/docentes/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/IdDocente"
+        }
+      ],
+      "put": {
+        "tags": [
+          "GC-3 · Docentes"
+        ],
+        "operationId": "actualizarDocente",
+        "summary": "Actualizar datos del docente",
+        "x-roles": [
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocenteEdicion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Docente actualizado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Confirmacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`DOCENTE_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-3"
+      }
+    },
+    "/docentes/{id}/carga-academica": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/IdDocente"
+        }
+      ],
+      "get": {
+        "tags": [
+          "GC-3 · Docentes"
+        ],
+        "operationId": "consultarCargaAcademica",
+        "summary": "Materias, grupos y horarios asignados al docente",
+        "x-roles": [
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Periodo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Carga académica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CargaAcademica"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`DOCENTE_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-3"
+      }
+    },
+    "/asignaciones": {
+      "post": {
+        "tags": [
+          "GC-3 · Asignaciones"
+        ],
+        "operationId": "asignarDocente",
+        "summary": "Asignar docente a una materia y grupo",
+        "description": "Valida contra GC-4 que el grupo exista y pertenezca a la materia, y que el docente no tenga traslape de horario.",
+        "x-roles": [
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AsignacionDatos"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Asignación creada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmacionAsignacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "description": "`ASIGNACION_DUPLICADA` (el grupo ya tiene docente) o `TRASLAPE_HORARIO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-3"
+      },
+      "get": {
+        "tags": [
+          "GC-3 · Asignaciones"
+        ],
+        "operationId": "consultarAsignaciones",
+        "summary": "Buscar asignaciones",
+        "x-roles": [
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "name": "idDocente",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "claveMateria",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idGrupo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de asignaciones (vacía si no hay).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Asignacion"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        },
+        "x-gc": "GC-3"
+      }
+    },
+    "/asignaciones/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "GC-3 · Asignaciones"
+        ],
+        "operationId": "consultarAsignacion",
+        "summary": "Consultar una asignación",
+        "x-roles": [
+          "Administrador"
+        ],
+        "responses": {
+          "200": {
+            "description": "Asignación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asignacion"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ASIGNACION_NO_ENCONTRADA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-3"
+      },
+      "put": {
+        "tags": [
+          "GC-3 · Asignaciones"
+        ],
+        "operationId": "actualizarAsignacion",
+        "summary": "Modificar una asignación",
+        "x-roles": [
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AsignacionDatos"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Asignación actualizada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmacionAsignacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ASIGNACION_NO_ENCONTRADA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ASIGNACION_DUPLICADA` o `TRASLAPE_HORARIO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-3"
+      }
+    },
+    "/materias": {
+      "post": {
+        "tags": [
+          "GC-4 · Materias"
+        ],
+        "operationId": "registrarMateria",
+        "summary": "Registrar materia",
+        "x-roles": [
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Materia"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Materia registrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Materia"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "description": "`MATERIA_DUPLICADA` (la clave ya existe).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-4"
+      },
+      "get": {
+        "tags": [
+          "GC-4 · Materias"
+        ],
+        "operationId": "consultarMaterias",
+        "summary": "Catálogo de materias",
+        "x-roles": [
+          "Administrador",
+          "Docente",
+          "Alumno"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Periodo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de materias.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MateriaResumen"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        },
+        "x-gc": "GC-4"
+      }
+    },
+    "/materias/{clave}": {
+      "get": {
+        "tags": [
+          "GC-4 · Materias"
+        ],
+        "operationId": "consultarMateria",
+        "summary": "Detalle de una materia",
+        "x-roles": [
+          "Administrador",
+          "Docente",
+          "Alumno"
+        ],
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Materia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Materia"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "404": {
+            "description": "`MATERIA_NO_ENCONTRADA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-4"
+      }
+    },
+    "/grupos": {
+      "get": {
+        "tags": [
+          "GC-4 · Grupos"
+        ],
+        "operationId": "consultarGrupos",
+        "summary": "Grupos por materia y periodo",
+        "x-roles": [
+          "Administrador",
+          "Docente",
+          "Alumno",
+          "Servicio GC-5"
+        ],
+        "parameters": [
+          {
+            "name": "claveMateria",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Periodo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de grupos (vacía si no hay).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Grupo"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        },
+        "x-gc": "GC-4"
+      },
+      "post": {
+        "tags": [
+          "GC-4 · Grupos"
+        ],
+        "operationId": "registrarGrupo",
+        "summary": "Registrar grupo",
+        "x-roles": [
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrupoNuevo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Grupo registrado (inscritos = 0).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Grupo"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`MATERIA_NO_ENCONTRADA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`GRUPO_DUPLICADO` (misma claveGrupo en el periodo).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-4"
+      }
+    },
+    "/grupos/{id}/cupo": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/IdGrupo"
+        }
+      ],
+      "get": {
+        "tags": [
+          "GC-4 · Cupos"
+        ],
+        "operationId": "consultarCupo",
+        "summary": "Capacidad del grupo",
+        "x-roles": [
+          "Administrador",
+          "Docente",
+          "Alumno",
+          "Servicio GC-5"
+        ],
+        "responses": {
+          "200": {
+            "description": "Cupo del grupo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cupo"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "404": {
+            "description": "`GRUPO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-4"
+      },
+      "put": {
+        "tags": [
+          "GC-4 · Cupos"
+        ],
+        "operationId": "asignarCupo",
+        "summary": "Asignar el cupo total del grupo",
+        "x-roles": [
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "cupoTotal"
+                ],
+                "properties": {
+                  "cupoTotal": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cupo actualizado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cupo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`CUPO_INVALIDO` (menor que los inscritos o no positivo).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`GRUPO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-4"
+      },
+      "patch": {
+        "tags": [
+          "GC-4 · Cupos"
+        ],
+        "operationId": "ajustarCupo",
+        "summary": "Apartar o devolver lugares (transacción atómica)",
+        "description": "UPDATE condicional sobre `inscritos`: `DESCONTAR` solo se aplica si\n`inscritos + cantidad <= cupoTotal`, evitando sobrecupo con peticiones simultáneas.\n",
+        "x-roles": [
+          "Servicio GC-5"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "operacion",
+                  "cantidad"
+                ],
+                "properties": {
+                  "operacion": {
+                    "type": "string",
+                    "enum": [
+                      "DESCONTAR",
+                      "DEVOLVER"
+                    ]
+                  },
+                  "cantidad": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "default": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operación aplicada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cupo"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`GRUPO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`SIN_CUPO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-4"
+      }
+    },
+    "/horarios": {
+      "get": {
+        "tags": [
+          "GC-4 · Horarios"
+        ],
+        "operationId": "consultarHorarios",
+        "summary": "Sesiones de uno o varios grupos",
+        "x-roles": [
+          "Administrador",
+          "Docente",
+          "Alumno",
+          "Servicio GC-5"
+        ],
+        "parameters": [
+          {
+            "name": "grupoId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Periodo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de sesiones.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "allOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "grupoId": {
+                            "type": "integer",
+                            "format": "int64"
+                          }
+                        }
+                      },
+                      {
+                        "$ref": "#/components/schemas/SesionHorario"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        },
+        "x-gc": "GC-4"
+      }
+    },
+    "/grupos/{id}/horario": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/IdGrupo"
+        }
+      ],
+      "put": {
+        "tags": [
+          "GC-4 · Horarios"
+        ],
+        "operationId": "asignarHorario",
+        "summary": "Asignar el horario del grupo",
+        "description": "Reemplaza todas las sesiones del grupo (idempotente).",
+        "x-roles": [
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sesiones"
+                ],
+                "properties": {
+                  "sesiones": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/components/schemas/SesionHorario"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Horario asignado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "grupoId": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "sesiones": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SesionHorario"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`GRUPO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`CONFLICTO_HORARIO` (aula u horario ocupado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-4"
+      }
+    },
+    "/oferta-academica": {
+      "get": {
+        "tags": [
+          "GC-4 · Oferta"
+        ],
+        "operationId": "consultarOferta",
+        "summary": "Oferta completa del periodo",
+        "x-roles": [
+          "Administrador",
+          "Docente",
+          "Alumno"
+        ],
+        "parameters": [
+          {
+            "name": "periodo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Periodo"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Oferta académica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/MateriaResumen"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "grupos": {
+                            "type": "array",
+                            "items": {
+                              "allOf": [
+                                {
+                                  "$ref": "#/components/schemas/Grupo"
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "sesiones": {
+                                      "type": "array",
+                                      "items": {
+                                        "$ref": "#/components/schemas/SesionHorario"
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          }
+        },
+        "x-gc": "GC-4"
+      }
+    },
+    "/inscripciones/elegibilidad": {
+      "get": {
+        "tags": [
+          "GC-5 · Elegibilidad"
+        ],
+        "operationId": "consultarElegibilidad",
+        "summary": "¿El alumno puede inscribirse o reinscribirse?",
+        "description": "Evalúa periodo vigente (GC-10), situación (GC-2), estatus académico (GC-7) y cita de reinscripción.",
+        "x-roles": [
+          "Alumno",
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BoletaQuery"
+          },
+          {
+            "name": "tipoProceso",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TipoProceso"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultado de elegibilidad.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "esElegible"
+                  ],
+                  "properties": {
+                    "esElegible": {
+                      "type": "boolean"
+                    },
+                    "motivo": {
+                      "type": "string",
+                      "nullable": true,
+                      "enum": [
+                        "FUERA_DE_PERIODO",
+                        "SIN_CITA",
+                        "CITA_NO_VIGENTE",
+                        "SITUACION_NO_PERMITE",
+                        null
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-5"
+      }
+    },
+    "/inscripciones/validacion": {
+      "post": {
+        "tags": [
+          "GC-5 · Elegibilidad"
+        ],
+        "operationId": "validarSeleccion",
+        "summary": "Validar materias y grupos antes de confirmar",
+        "description": "Verifica cupo, traslape de horario, prerrequisitos y límite de créditos. No modifica datos.",
+        "x-roles": [
+          "Alumno",
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SolicitudCarga"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "tipoOperacion"
+                    ],
+                    "properties": {
+                      "tipoOperacion": {
+                        "$ref": "#/components/schemas/TipoProceso"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado de la validación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoValidacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          }
+        },
+        "x-gc": "GC-5"
+      }
+    },
+    "/inscripciones": {
+      "post": {
+        "tags": [
+          "GC-5 · Inscripciones"
+        ],
+        "operationId": "realizarInscripcion",
+        "summary": "Inscribir al alumno en los grupos seleccionados",
+        "x-roles": [
+          "Alumno",
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudCarga"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Inscripción confirmada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Registro"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO` o `GRUPO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`SIN_CUPO` o `VALIDACION_FALLIDA` (con los motivos en `campos`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-5"
+      },
+      "get": {
+        "tags": [
+          "GC-5 · Inscripciones"
+        ],
+        "operationId": "consultarInscripciones",
+        "summary": "Consultar inscripciones por alumno o por grupo",
+        "description": "Enviar `boleta` (inscripciones del alumno) o `idGrupo` (alumnos inscritos en el grupo).\nSin ninguno de los dos responde 400. El alumno solo puede consultar su boleta;\nGC-6 usa `idGrupo` para armar la lista de captura de calificaciones.\n",
+        "x-roles": [
+          "Alumno",
+          "Docente",
+          "Administrador",
+          "Servicio GC-6"
+        ],
+        "parameters": [
+          {
+            "name": "boleta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Boleta"
+            }
+          },
+          {
+            "name": "idGrupo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Periodo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de inscripciones.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Inscripcion"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`DATOS_INVALIDOS` (falta boleta o idGrupo).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        },
+        "x-gc": "GC-5"
+      }
+    },
+    "/inscripciones/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "GC-5 · Inscripciones"
+        ],
+        "operationId": "consultarInscripcion",
+        "summary": "Consultar una inscripción",
+        "x-roles": [
+          "Alumno",
+          "Administrador"
+        ],
+        "responses": {
+          "200": {
+            "description": "Inscripción.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inscripcion"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`INSCRIPCION_NO_ENCONTRADA` (o no es del alumno).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-5"
+      }
+    },
+    "/reinscripciones": {
+      "post": {
+        "tags": [
+          "GC-5 · Reinscripciones"
+        ],
+        "operationId": "realizarReinscripcion",
+        "summary": "Reinscribir al alumno",
+        "description": "Aparta cupo en cada grupo (GC-4 `PATCH /grupos/{id}/cupo`); si algún grupo no tiene cupo,\ndevuelve los ya descontados y responde 409. Marca la cita como `UTILIZADA`.\n",
+        "x-roles": [
+          "Alumno",
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudCarga"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reinscripción confirmada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Registro"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO` o `GRUPO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`SIN_CUPO` o `VALIDACION_FALLIDA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-5"
+      }
+    },
+    "/reinscripciones/{id}/comprobante": {
+      "get": {
+        "tags": [
+          "GC-5 · Reinscripciones"
+        ],
+        "operationId": "descargarComprobante",
+        "summary": "Comprobante de reinscripción en PDF con código QR",
+        "x-roles": [
+          "Alumno",
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Folio"
+          },
+          {
+            "$ref": "#/components/parameters/BoletaQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comprobante PDF.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "description": "`SIN_PERMISO` (la reinscripción no pertenece al alumno).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`REINSCRIPCION_NO_ENCONTRADA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-5"
+      }
+    },
+    "/movimientos-academicos": {
+      "post": {
+        "tags": [
+          "GC-5 · Movimientos"
+        ],
+        "operationId": "registrarMovimiento",
+        "summary": "Solicitar alta, cambio o baja",
+        "description": "`ALTA` y `CAMBIO` se aplican de inmediato (estado `APLICADA`).\n`BAJA` queda `PENDIENTE` hasta que la resuelva el personal escolar.\n",
+        "x-roles": [
+          "Alumno",
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovimientoNuevo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Movimiento registrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Registro"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO` o `GRUPO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`SIN_CUPO` o `VALIDACION_FALLIDA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-5"
+      },
+      "get": {
+        "tags": [
+          "GC-5 · Movimientos"
+        ],
+        "operationId": "consultarMovimientos",
+        "summary": "Bitácora de movimientos",
+        "x-roles": [
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "name": "boleta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Boleta"
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TipoMovimiento"
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/EstadoMovimiento"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de movimientos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BitacoraMovimiento"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        },
+        "x-gc": "GC-5"
+      }
+    },
+    "/movimientos-academicos/{id}": {
+      "get": {
+        "tags": [
+          "GC-5 · Movimientos"
+        ],
+        "operationId": "consultarMovimiento",
+        "summary": "Consultar un movimiento",
+        "x-roles": [
+          "Alumno",
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Folio"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Movimiento con su detalle y responsable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BitacoraMovimiento"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`MOVIMIENTO_NO_ENCONTRADO` (o no es del alumno).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-5"
+      }
+    },
+    "/movimientos-academicos/{id}/estado": {
+      "patch": {
+        "tags": [
+          "GC-5 · Movimientos"
+        ],
+        "operationId": "resolverMovimiento",
+        "summary": "Autorizar o rechazar una baja pendiente",
+        "description": "Si se autoriza, la inscripción pasa a `BAJA` y se devuelve el cupo en GC-4.",
+        "x-roles": [
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Folio"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "decision"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "AUTORIZADA",
+                      "RECHAZADA"
+                    ]
+                  },
+                  "observaciones": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Movimiento resuelto.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Registro"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`MOVIMIENTO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`MOVIMIENTO_NO_PENDIENTE`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-5"
+      }
+    },
+    "/evaluaciones": {
+      "post": {
+        "tags": [
+          "GC-6 · Evaluaciones"
+        ],
+        "operationId": "registrarEvaluacion",
+        "summary": "Registrar evaluación",
+        "description": "La suma de ponderaciones de un grupo no puede pasar de 100.",
+        "x-roles": [
+          "Docente",
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluacionNueva"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Evaluación registrada (acta `ABIERTA`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Evaluacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`DATOS_INVALIDOS` o `PONDERACION_EXCEDIDA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        },
+        "x-gc": "GC-6"
+      },
+      "get": {
+        "tags": [
+          "GC-6 · Evaluaciones"
+        ],
+        "operationId": "consultarEvaluaciones",
+        "summary": "Consultar evaluaciones de un grupo",
+        "x-roles": [
+          "Docente",
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "name": "idGrupo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Periodo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de evaluaciones.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Evaluacion"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        },
+        "x-gc": "GC-6"
+      }
+    },
+    "/evaluaciones/{idEvaluacion}/calificaciones": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/IdEvaluacion"
+        }
+      ],
+      "get": {
+        "tags": [
+          "GC-6 · Calificaciones"
+        ],
+        "operationId": "consultarListaCaptura",
+        "summary": "Consultar alumnos inscritos con su calificación",
+        "description": "Toma los inscritos del grupo (GC-5) y agrega la calificación; `null` si aún no se captura.",
+        "x-roles": [
+          "Docente",
+          "Administrador"
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista para captura.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalificacionAlumno"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`EVALUACION_NO_ENCONTRADA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-6"
+      }
+    },
+    "/evaluaciones/{idEvaluacion}/calificaciones/{boleta}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/IdEvaluacion"
+        },
+        {
+          "$ref": "#/components/parameters/Boleta"
+        }
+      ],
+      "put": {
+        "tags": [
+          "GC-6 · Calificaciones"
+        ],
+        "operationId": "asignarCalificacion",
+        "summary": "Asignar calificación (captura o corrección)",
+        "description": "Idempotente: repetir la petición no duplica datos.\n- Sin calificación previa → la registra (201).\n- Con calificación previa → la corrige; `motivo` es obligatorio (200).\n- Acta `CERRADA` → 409 `ACTA_CERRADA`; usar `POST /solicitudes-correccion`.\n",
+        "x-roles": [
+          "Docente"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "calificacion"
+                ],
+                "properties": {
+                  "calificacion": {
+                    "$ref": "#/components/schemas/Nota"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500,
+                    "description": "Obligatorio al corregir."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Calificación corregida.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalificacionAlumno"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Calificación registrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalificacionAlumno"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`CALIFICACION_INVALIDA`, `MOTIVO_REQUERIDO` o `DATOS_INVALIDOS`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`EVALUACION_NO_ENCONTRADA` o `ALUMNO_NO_INSCRITO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ACTA_CERRADA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-6"
+      }
+    },
+    "/evaluaciones/{idEvaluacion}/acta": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/IdEvaluacion"
+        }
+      ],
+      "patch": {
+        "tags": [
+          "GC-6 · Evaluaciones"
+        ],
+        "operationId": "cerrarActa",
+        "summary": "Cerrar el acta de la evaluación",
+        "description": "Solo se cierra si todos los inscritos tienen calificación. Una vez cerrada no se reabre.",
+        "x-roles": [
+          "Docente",
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "estado"
+                ],
+                "properties": {
+                  "estado": {
+                    "type": "string",
+                    "enum": [
+                      "CERRADA"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Acta cerrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Evaluacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`EVALUACION_NO_ENCONTRADA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`CALIFICACIONES_PENDIENTES` (alumnos sin calificación en `campos`) o `ACTA_CERRADA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-6"
+      }
+    },
+    "/solicitudes-correccion": {
+      "post": {
+        "tags": [
+          "GC-6 · Calificaciones"
+        ],
+        "operationId": "solicitarCorreccion",
+        "summary": "Solicitar corrección con acta cerrada",
+        "x-roles": [
+          "Docente"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "idEvaluacion",
+                  "boleta",
+                  "calificacionNueva",
+                  "motivo"
+                ],
+                "properties": {
+                  "idEvaluacion": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "boleta": {
+                    "$ref": "#/components/schemas/Boleta"
+                  },
+                  "calificacionNueva": {
+                    "$ref": "#/components/schemas/Nota"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Solicitud registrada (estado `PENDIENTE`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudCorreccion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`CALIFICACION_NO_ENCONTRADA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ACTA_ABIERTA` (corregir con el PUT) o `SOLICITUD_DUPLICADA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-6"
+      },
+      "get": {
+        "tags": [
+          "GC-6 · Calificaciones"
+        ],
+        "operationId": "consultarSolicitudesCorreccion",
+        "summary": "Consultar solicitudes de corrección",
+        "x-roles": [
+          "Docente",
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDIENTE",
+                "AUTORIZADA",
+                "RECHAZADA"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de solicitudes (el docente solo ve las suyas).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SolicitudCorreccion"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        },
+        "x-gc": "GC-6"
+      }
+    },
+    "/solicitudes-correccion/{id}": {
+      "patch": {
+        "tags": [
+          "GC-6 · Calificaciones"
+        ],
+        "operationId": "resolverCorreccion",
+        "summary": "Autorizar o rechazar una corrección",
+        "description": "Si se autoriza, la calificación se actualiza en la misma transacción.",
+        "x-roles": [
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "decision"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "AUTORIZADA",
+                      "RECHAZADA"
+                    ]
+                  },
+                  "observaciones": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Solicitud resuelta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudCorreccion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`SOLICITUD_NO_ENCONTRADA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`SOLICITUD_NO_PENDIENTE`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-6"
+      }
+    },
+    "/consolidaciones": {
+      "post": {
+        "tags": [
+          "GC-6 · Resultados"
+        ],
+        "operationId": "consolidar",
+        "summary": "Consolidar resultados del periodo",
+        "description": "Calcula promedio ponderado y resultado por alumno y materia. Requiere todas las actas del alcance cerradas.",
+        "x-roles": [
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "periodo"
+                ],
+                "properties": {
+                  "periodo": {
+                    "$ref": "#/components/schemas/Periodo"
+                  },
+                  "claveMateria": {
+                    "type": "string",
+                    "description": "Opcional; sin ella consolida todo el periodo."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Consolidación generada (estado `CONSOLIDADA`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consolidacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "description": "`ACTAS_ABIERTAS` (actas pendientes en `campos`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-6"
+      }
+    },
+    "/consolidaciones/{id}/publicacion": {
+      "patch": {
+        "tags": [
+          "GC-6 · Resultados"
+        ],
+        "operationId": "publicarResultados",
+        "summary": "Publicar resultados consolidados",
+        "description": "A partir de aquí los alumnos ven sus calificaciones.",
+        "x-roles": [
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultados publicados (estado `PUBLICADA`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consolidacion"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`CONSOLIDACION_NO_ENCONTRADA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`YA_PUBLICADA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-6"
+      }
+    },
+    "/alumnos/{boleta}/calificaciones": {
+      "get": {
+        "tags": [
+          "GC-6 · Resultados"
+        ],
+        "operationId": "consultarCalificaciones",
+        "summary": "Consultar calificaciones publicadas del alumno",
+        "x-roles": [
+          "Alumno",
+          "Administrador",
+          "Servicio GC-2"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Boleta"
+          },
+          {
+            "$ref": "#/components/parameters/Periodo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Calificaciones por materia (lista vacía si no hay publicadas).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CalificacionMateria"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO` (o no es la boleta del alumno).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-6"
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "cognito": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Access Token emitido por el User Pool de Amazon Cognito (ver GC-1), vigencia 30 min.\nAPI Gateway valida firma, `exp`, `iss`, `token_use = access` y `client_id`.\nLas llamadas entre servicios usan un App Client M2M (client credentials) del mismo User Pool.\n"
+      }
+    },
+    "schemas": {
+      "Alumno": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AlumnoResumen"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "fechaNacimiento": {
+                "type": "string",
+                "format": "date"
+              },
+              "correo": {
+                "type": "string",
+                "format": "email"
+              },
+              "telefono": {
+                "type": "string",
+                "pattern": "^\\d{10}$",
+                "nullable": true
+              },
+              "domicilio": {
+                "$ref": "#/components/schemas/Domicilio"
+              },
+              "fechaRegistro": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "historialSituacion": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/HistorialSituacion"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "AlumnoEdicion": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DatosPersonales"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "telefono": {
+                "type": "string",
+                "pattern": "^\\d{10}$"
+              },
+              "domicilio": {
+                "$ref": "#/components/schemas/Domicilio"
+              },
+              "expediente": {
+                "type": "object",
+                "properties": {
+                  "documentos": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Documento"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "AlumnoNuevo": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DatosPersonales"
+          },
+          {
+            "type": "object",
+            "required": [
+              "nombre",
+              "primerApellido",
+              "curp",
+              "fechaNacimiento",
+              "correo"
+            ]
+          }
+        ]
+      },
+      "AlumnoRegistrado": {
+        "type": "object",
+        "required": [
+          "id",
+          "boleta",
+          "situacionActual",
+          "fechaRegistro"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "boleta": {
+            "$ref": "#/components/schemas/Boleta"
+          },
+          "situacionActual": {
+            "$ref": "#/components/schemas/Situacion"
+          },
+          "fechaRegistro": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AlumnoResumen": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "boleta": {
+            "$ref": "#/components/schemas/Boleta"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "primerApellido": {
+            "type": "string"
+          },
+          "segundoApellido": {
+            "type": "string",
+            "nullable": true
+          },
+          "curp": {
+            "type": "string"
+          },
+          "situacionActual": {
+            "$ref": "#/components/schemas/Situacion"
+          }
+        }
+      },
+      "Asignacion": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "idAsignacion": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/AsignacionDatos"
+          }
+        ]
+      },
+      "AsignacionDatos": {
+        "type": "object",
+        "required": [
+          "idDocente",
+          "claveMateria",
+          "idGrupo"
+        ],
+        "properties": {
+          "idDocente": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "claveMateria": {
+            "type": "string",
+            "description": "Clave de materia (GC-4)"
+          },
+          "idGrupo": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Id del grupo (GC-4)"
+          }
+        }
+      },
+      "BitacoraMovimiento": {
+        "type": "object",
+        "properties": {
+          "idMovimiento": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "folio": {
+            "type": "string"
+          },
+          "boleta": {
+            "$ref": "#/components/schemas/Boleta"
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoMovimiento"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoMovimiento"
+          },
+          "fechaHora": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "accion": {
+            "type": "string"
+          },
+          "detalle": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "campoModificado": {
+                  "type": "string"
+                },
+                "valorAnterior": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "valorNuevo": {
+                  "type": "string",
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "responsable": {
+            "type": "object",
+            "properties": {
+              "idResponsable": {
+                "type": "string"
+              },
+              "rol": {
+                "$ref": "#/components/schemas/Rol"
+              },
+              "usuario": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Boleta": {
+        "type": "string",
+        "pattern": "^\\d{10}$",
+        "example": "2027630001"
+      },
+      "CalificacionAlumno": {
+        "type": "object",
+        "properties": {
+          "idEvaluacion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "boleta": {
+            "$ref": "#/components/schemas/Boleta"
+          },
+          "nombreCompleto": {
+            "type": "string"
+          },
+          "calificacion": {
+            "type": "number",
+            "nullable": true,
+            "description": "null si aún no se captura."
+          },
+          "fechaRegistro": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "CalificacionMateria": {
+        "type": "object",
+        "properties": {
+          "claveMateria": {
+            "type": "string"
+          },
+          "nombreMateria": {
+            "type": "string"
+          },
+          "periodo": {
+            "$ref": "#/components/schemas/Periodo"
+          },
+          "evaluaciones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "nombre": {
+                  "type": "string"
+                },
+                "ponderacion": {
+                  "type": "number"
+                },
+                "calificacion": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "promedio": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "resultado": {
+            "type": "string",
+            "enum": [
+              "APROBADA",
+              "REPROBADA"
+            ]
+          }
+        }
+      },
+      "CambioSituacion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "boleta": {
+            "$ref": "#/components/schemas/Boleta"
+          },
+          "situacionAnterior": {
+            "$ref": "#/components/schemas/Situacion"
+          },
+          "situacionActual": {
+            "$ref": "#/components/schemas/Situacion"
+          },
+          "motivo": {
+            "type": "string"
+          },
+          "fechaCambio": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cambiadoPor": {
+            "type": "string"
+          },
+          "historial": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistorialSituacion"
+            }
+          }
+        }
+      },
+      "CargaAcademica": {
+        "type": "object",
+        "properties": {
+          "idDocente": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "periodo": {
+            "$ref": "#/components/schemas/Periodo"
+          },
+          "materias": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "claveMateria": {
+                  "type": "string"
+                },
+                "nombre": {
+                  "type": "string"
+                },
+                "grupos": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "idGrupo": {
+                        "type": "integer",
+                        "format": "int64"
+                      },
+                      "claveGrupo": {
+                        "type": "string"
+                      },
+                      "horarios": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/SesionHorario"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Confirmacion": {
+        "type": "object",
+        "properties": {
+          "idDocente": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mensajeConfirmacion": {
+            "type": "string"
+          }
+        }
+      },
+      "ConfirmacionAsignacion": {
+        "type": "object",
+        "properties": {
+          "idAsignacion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mensajeConfirmacion": {
+            "type": "string"
+          }
+        }
+      },
+      "Consolidacion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "periodo": {
+            "$ref": "#/components/schemas/Periodo"
+          },
+          "claveMateria": {
+            "type": "string",
+            "nullable": true
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "CONSOLIDADA",
+              "PUBLICADA"
+            ]
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "totalAlumnos": {
+            "type": "integer"
+          }
+        }
+      },
+      "ContactoAlumno": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "correo": {
+            "type": "string",
+            "format": "email"
+          },
+          "telefono": {
+            "type": "string",
+            "pattern": "^\\d{10}$"
+          },
+          "domicilio": {
+            "$ref": "#/components/schemas/Domicilio"
+          }
+        }
+      },
+      "Cupo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cupoTotal": {
+            "type": "integer"
+          },
+          "inscritos": {
+            "type": "integer"
+          },
+          "disponibles": {
+            "type": "integer"
+          }
+        }
+      },
+      "DatosPersonales": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "primerApellido": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "segundoApellido": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true
+          },
+          "curp": {
+            "type": "string",
+            "pattern": "^[A-Z]{4}\\d{6}[HM][A-Z]{5}[A-Z0-9]\\d$"
+          },
+          "fechaNacimiento": {
+            "type": "string",
+            "format": "date"
+          },
+          "correo": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      },
+      "Dia": {
+        "type": "string",
+        "enum": [
+          "LUNES",
+          "MARTES",
+          "MIERCOLES",
+          "JUEVES",
+          "VIERNES",
+          "SABADO"
+        ]
+      },
+      "Docente": {
+        "allOf": [
+          {
+            "type": "object",
+            "required": [
+              "idDocente"
+            ],
+            "properties": {
+              "idDocente": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/DocenteEdicion"
+          }
+        ]
+      },
+      "DocenteEdicion": {
+        "type": "object",
+        "required": [
+          "nombre",
+          "apellidos",
+          "correo",
+          "estatus"
+        ],
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "apellidos": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "correo": {
+            "type": "string",
+            "format": "email"
+          },
+          "estatus": {
+            "$ref": "#/components/schemas/EstatusDocente"
+          }
+        }
+      },
+      "Documento": {
+        "type": "object",
+        "required": [
+          "documentoId",
+          "tipoDocumento"
+        ],
+        "properties": {
+          "documentoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tipoDocumento": {
+            "type": "string",
+            "enum": [
+              "ACTA_NACIMIENTO",
+              "CURP",
+              "CERTIFICADO_BACHILLERATO",
+              "COMPROBANTE_DOMICILIO",
+              "FOTOGRAFIA"
+            ]
+          }
+        }
+      },
+      "Domicilio": {
+        "type": "object",
+        "required": [
+          "calle",
+          "numeroExterior",
+          "colonia",
+          "codigoPostal",
+          "municipioAlcaldia",
+          "entidad"
+        ],
+        "properties": {
+          "calle": {
+            "type": "string"
+          },
+          "numeroExterior": {
+            "type": "string"
+          },
+          "numeroInterior": {
+            "type": "string",
+            "nullable": true
+          },
+          "colonia": {
+            "type": "string"
+          },
+          "codigoPostal": {
+            "type": "string",
+            "pattern": "^\\d{5}$"
+          },
+          "municipioAlcaldia": {
+            "type": "string"
+          },
+          "entidad": {
+            "type": "string"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "codigo",
+          "mensaje",
+          "campos"
+        ],
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "description": "Código estable para el frontend (ej. DATOS_INVALIDOS).",
+            "example": "DATOS_INVALIDOS"
+          },
+          "mensaje": {
+            "type": "string",
+            "example": "Hay campos con errores."
+          },
+          "campos": {
+            "type": "array",
+            "description": "Campos con error; vacío si el error no es de un campo.",
+            "items": {
+              "type": "object",
+              "required": [
+                "campo",
+                "mensaje"
+              ],
+              "properties": {
+                "campo": {
+                  "type": "string",
+                  "example": "curp"
+                },
+                "mensaje": {
+                  "type": "string",
+                  "example": "La CURP no tiene un formato válido."
+                }
+              }
+            }
+          }
+        }
+      },
+      "EstadoMovimiento": {
+        "type": "string",
+        "enum": [
+          "PENDIENTE",
+          "APLICADA",
+          "RECHAZADA"
+        ]
+      },
+      "EstatusDocente": {
+        "type": "string",
+        "enum": [
+          "ACTIVO",
+          "INACTIVO",
+          "LICENCIA"
+        ]
+      },
+      "Evaluacion": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "idEvaluacion": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "estadoActa": {
+                "type": "string",
+                "enum": [
+                  "ABIERTA",
+                  "CERRADA"
+                ]
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/EvaluacionNueva"
+          }
+        ]
+      },
+      "EvaluacionNueva": {
+        "type": "object",
+        "required": [
+          "idGrupo",
+          "claveMateria",
+          "periodo",
+          "nombre",
+          "ponderacion"
+        ],
+        "properties": {
+          "idGrupo": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "claveMateria": {
+            "type": "string"
+          },
+          "periodo": {
+            "$ref": "#/components/schemas/Periodo"
+          },
+          "nombre": {
+            "type": "string",
+            "example": "Primer departamental"
+          },
+          "ponderacion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "Expediente": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "boleta": {
+            "$ref": "#/components/schemas/Boleta"
+          },
+          "situacionActual": {
+            "$ref": "#/components/schemas/Situacion"
+          },
+          "documentos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Documento"
+            }
+          },
+          "documentosFaltantes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expedienteCompleto": {
+            "type": "boolean"
+          },
+          "calificaciones": {
+            "type": "array",
+            "description": "Esquema definido por GC-6 (`CalificacionMateria`).",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "Grupo": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "disponibles": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "$ref": "#/components/schemas/GrupoNuevo"
+          }
+        ]
+      },
+      "GrupoNuevo": {
+        "type": "object",
+        "required": [
+          "claveMateria",
+          "claveGrupo",
+          "periodo",
+          "cupoTotal"
+        ],
+        "properties": {
+          "claveMateria": {
+            "type": "string"
+          },
+          "claveGrupo": {
+            "type": "string",
+            "example": "3CM1"
+          },
+          "periodo": {
+            "$ref": "#/components/schemas/Periodo"
+          },
+          "cupoTotal": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "HistorialSituacion": {
+        "type": "object",
+        "properties": {
+          "situacionAnterior": {
+            "type": "string",
+            "nullable": true,
+            "description": "null en el primer registro del historial.",
+            "enum": [
+              "REGULAR",
+              "IRREGULAR",
+              "BAJA_TEMPORAL",
+              "BAJA_DEFINITIVA",
+              "EGRESADO",
+              null
+            ]
+          },
+          "situacionNueva": {
+            "$ref": "#/components/schemas/Situacion"
+          },
+          "motivo": {
+            "type": "string"
+          },
+          "fechaCambio": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cambiadoPor": {
+            "type": "string",
+            "description": "username de quien hizo el cambio"
+          }
+        }
+      },
+      "Inscripcion": {
+        "type": "object",
+        "properties": {
+          "idInscripcion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "boleta": {
+            "$ref": "#/components/schemas/Boleta"
+          },
+          "nombreAlumno": {
+            "type": "string"
+          },
+          "periodo": {
+            "$ref": "#/components/schemas/Periodo"
+          },
+          "idGrupo": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "claveGrupo": {
+            "type": "string"
+          },
+          "claveMateria": {
+            "type": "string"
+          },
+          "nombreMateria": {
+            "type": "string"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "ACTIVA",
+              "BAJA"
+            ]
+          }
+        }
+      },
+      "Materia": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/MateriaResumen"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "descripcion": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "MateriaResumen": {
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "creditos"
+        ],
+        "properties": {
+          "clave": {
+            "type": "string",
+            "example": "C101"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "creditos": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "MovimientoNuevo": {
+        "type": "object",
+        "required": [
+          "boleta",
+          "tipo",
+          "datos"
+        ],
+        "properties": {
+          "boleta": {
+            "$ref": "#/components/schemas/Boleta"
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoMovimiento"
+          },
+          "datos": {
+            "type": "object",
+            "description": "ALTA: `idGrupo`. CAMBIO: `idGrupo` (nuevo) e `idGrupoAnterior`.\nBAJA: `tipoBaja`, `motivo` y, si es parcial, `idGrupo`.\n",
+            "properties": {
+              "idGrupo": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "idGrupoAnterior": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "tipoBaja": {
+                "type": "string",
+                "enum": [
+                  "PARCIAL",
+                  "TEMPORAL",
+                  "DEFINITIVA"
+                ]
+              },
+              "motivo": {
+                "type": "string",
+                "maxLength": 500
+              }
+            }
+          }
+        }
+      },
+      "Nota": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 10,
+        "multipleOf": 0.1
+      },
+      "Periodo": {
+        "type": "string",
+        "pattern": "^\\d{4}-[12]$",
+        "example": "2027-1"
+      },
+      "Permiso": {
+        "type": "string",
+        "description": "Formato `recurso:accion`.",
+        "pattern": "^[a-z-]+:(leer|escribir|administrar)$",
+        "example": "alumnos:leer"
+      },
+      "Registro": {
+        "type": "object",
+        "required": [
+          "folio",
+          "estado"
+        ],
+        "properties": {
+          "folio": {
+            "type": "string"
+          },
+          "estado": {
+            "type": "string",
+            "example": "CONFIRMADA"
+          }
+        }
+      },
+      "ResultadoValidacion": {
+        "type": "object",
+        "required": [
+          "valido"
+        ],
+        "properties": {
+          "valido": {
+            "type": "boolean"
+          },
+          "mensaje": {
+            "type": "string"
+          },
+          "errores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "regla": {
+                  "type": "string",
+                  "enum": [
+                    "CUPO",
+                    "TRASLAPE",
+                    "PRERREQUISITO",
+                    "CREDITOS"
+                  ]
+                },
+                "idGrupo": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "detalle": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Rol": {
+        "type": "string",
+        "enum": [
+          "Alumno",
+          "Docente",
+          "Administrador"
+        ]
+      },
+      "RolPermisos": {
+        "type": "object",
+        "required": [
+          "id",
+          "permisos"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Rol"
+          },
+          "descripcion": {
+            "type": "string"
+          },
+          "permisos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permiso"
+            }
+          }
+        }
+      },
+      "Sesion": {
+        "type": "object",
+        "required": [
+          "rol",
+          "rutaInicio",
+          "permisos"
+        ],
+        "properties": {
+          "rol": {
+            "$ref": "#/components/schemas/Rol"
+          },
+          "rutaInicio": {
+            "type": "string",
+            "enum": [
+              "/alumno",
+              "/docente",
+              "/admin"
+            ]
+          },
+          "permisos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permiso"
+            }
+          }
+        }
+      },
+      "SesionHorario": {
+        "type": "object",
+        "required": [
+          "dia",
+          "horaInicio",
+          "horaFin",
+          "aula"
+        ],
+        "properties": {
+          "dia": {
+            "$ref": "#/components/schemas/Dia"
+          },
+          "horaInicio": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "example": "07:00"
+          },
+          "horaFin": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "example": "08:30"
+          },
+          "aula": {
+            "type": "string",
+            "example": "2105"
+          }
+        }
+      },
+      "Situacion": {
+        "type": "string",
+        "enum": [
+          "REGULAR",
+          "IRREGULAR",
+          "BAJA_TEMPORAL",
+          "BAJA_DEFINITIVA",
+          "EGRESADO"
+        ]
+      },
+      "SolicitudCarga": {
+        "type": "object",
+        "required": [
+          "boleta",
+          "periodo",
+          "grupos"
+        ],
+        "properties": {
+          "boleta": {
+            "$ref": "#/components/schemas/Boleta"
+          },
+          "periodo": {
+            "$ref": "#/components/schemas/Periodo"
+          },
+          "grupos": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Ids de grupo (GC-4).",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "SolicitudCorreccion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "idEvaluacion": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "boleta": {
+            "$ref": "#/components/schemas/Boleta"
+          },
+          "calificacionAnterior": {
+            "type": "number"
+          },
+          "calificacionNueva": {
+            "type": "number"
+          },
+          "motivo": {
+            "type": "string"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "PENDIENTE",
+              "AUTORIZADA",
+              "RECHAZADA"
+            ]
+          },
+          "observaciones": {
+            "type": "string",
+            "nullable": true
+          },
+          "solicitadaPor": {
+            "type": "string"
+          },
+          "resueltaPor": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "TipoMovimiento": {
+        "type": "string",
+        "enum": [
+          "ALTA",
+          "CAMBIO",
+          "BAJA"
+        ]
+      },
+      "TipoProceso": {
+        "type": "string",
+        "enum": [
+          "INSCRIPCION",
+          "REINSCRIPCION"
+        ]
+      }
+    },
+    "responses": {
+      "DatosInvalidos": {
+        "description": "Datos incompletos o inválidos (`DATOS_INVALIDOS` u otro código del GC).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NoAutenticado": {
+        "description": "Token ausente, vencido o inválido.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "SinPermiso": {
+        "description": "El grupo de Cognito no está permitido para la operación (`SIN_PERMISO`).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "Boleta": {
+        "name": "boleta",
+        "in": "path",
+        "required": true,
+        "description": "Número de boleta del alumno (username en Cognito).",
+        "schema": {
+          "$ref": "#/components/schemas/Boleta"
+        }
+      },
+      "BoletaQuery": {
+        "name": "boleta",
+        "in": "query",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/Boleta"
+        }
+      },
+      "Folio": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Folio.",
+        "schema": {
+          "type": "string",
+          "example": "R-2027-1-000123"
+        }
+      },
+      "IdDocente": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "IdEvaluacion": {
+        "name": "idEvaluacion",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "IdGrupo": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Identificador del grupo (GC-4).",
+        "schema": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "Periodo": {
+        "name": "periodo",
+        "in": "query",
+        "required": false,
+        "description": "Clave del periodo escolar (ej. 2027-1).",
+        "schema": {
+          "$ref": "#/components/schemas/Periodo"
+        }
+      }
+    }
+  }
+}

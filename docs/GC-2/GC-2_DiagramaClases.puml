@@ -6,6 +6,8 @@ title GC-2: Gestión de alumnos\n<size:11>Diagrama de clases · servicios y DTO 
 
 package "GC-2 · Servicios (AWS Lambda)" <<Rectangle>> {
   class AlumnosService <<servicio>> {
+    -repositorio: AlumnosRepositorio
+    --
     +registrarAlumno(cuerpo: AlumnoNuevo): AlumnoRegistrado
     <size:9><color:#5B6B7F>POST /api/v1/alumnos → 201 · Administrador</color></size>
     ..
@@ -19,10 +21,16 @@ package "GC-2 · Servicios (AWS Lambda)" <<Rectangle>> {
     <size:9><color:#5B6B7F>PUT /api/v1/alumnos/{boleta} → 200 · Alumno, Administrador</color></size>
   }
   class ExpedienteService <<servicio>> {
+    -repositorio: ExpedienteRepositorio
+    -clienteGC6: ClienteGC6Calificaciones
+    -documentos: AlmacenS3
+    --
     +consultarExpediente(boleta: Boleta): Expediente
     <size:9><color:#5B6B7F>GET /api/v1/alumnos/{boleta}/expediente → 200 · Administrador</color></size>
   }
-  class SituacinService <<servicio>> {
+  class SituacionService <<servicio>> {
+    -repositorio: SituacionRepositorio
+    --
     +actualizarSituacion(boleta: Boleta, cuerpo: ActualizarSituacionRequest): CambioSituacion
     <size:9><color:#5B6B7F>PATCH /api/v1/alumnos/{boleta}/situacion → 200 · Administrador</color></size>
   }
@@ -147,8 +155,8 @@ AlumnosService ..> Alumno
 AlumnosService ..> ContactoAlumno
 AlumnosService ..> AlumnoEdicion
 ExpedienteService ..> Expediente
-SituacinService ..> ActualizarSituacionRequest
-SituacinService ..> CambioSituacion
+SituacionService ..> ActualizarSituacionRequest
+SituacionService ..> CambioSituacion
 AlumnoRegistrado --> Situacion
 AlumnoResumen --> Situacion
 Alumno --> Situacion

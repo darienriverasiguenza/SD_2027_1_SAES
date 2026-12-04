@@ -5,11 +5,16 @@
 title GC-1: Identidad y acceso\n<size:11>Diagrama de clases · servicios y DTO · contrato /api/v1</size>
 
 package "GC-1 · Servicios (AWS Lambda)" <<Rectangle>> {
-  class SesinService <<servicio>> {
+  class SesionService <<servicio>> {
+    -repositorio: SesionRepositorio
+    -userPool: CognitoUserPool
+    --
     +obtenerSesion(): Sesion
     <size:9><color:#5B6B7F>GET /api/v1/auth/me → 200 · Alumno, Docente, Administrador</color></size>
   }
   class RolesService <<servicio>> {
+    -repositorio: RolesRepositorio
+    --
     +consultarRoles(): List<RolPermisos>
     <size:9><color:#5B6B7F>GET /api/v1/roles → 200 · Administrador</color></size>
     ..
@@ -39,7 +44,7 @@ package "GC-1 · DTO (JSON)" <<Rectangle>> {
   }
 }
 
-SesinService ..> Sesion
+SesionService ..> Sesion
 RolesService ..> RolPermisos
 RolesService ..> Rol
 RolesService ..> ActualizarPermisosRequest

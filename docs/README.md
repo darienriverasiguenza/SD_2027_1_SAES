@@ -22,6 +22,18 @@ propuesta original (`Grupos de capacidades.pdf`).
 Cada operación indica en `x-roles` qué grupos de Cognito pueden llamarla
 (`Servicio GC-N` = llamada entre servicios con token M2M). GC-7 a GC-11 aún no tienen contrato JSON.
 
+### Contrato unificado: `SAES_API.json`
+
+Un solo OpenAPI con las 49 operaciones de todos los GC (tags agrupados por GC con `x-tagGroups`,
+cada operación marcada con `x-gc`). Se genera; no se edita a mano:
+
+```
+node scripts/unir_contratos.js
+```
+
+El script falla si dos GC repiten una ruta o definen distinto un esquema con el mismo nombre,
+para que el conflicto se corrija en el contrato del GC.
+
 ## Mapa de servicios (`MapaServicios/`)
 
 **[MapaServicios_SAES.pdf](MapaServicios/MapaServicios_SAES.pdf)** reúne todos los diagramas en un solo documento.
@@ -29,8 +41,12 @@ Cada operación indica en `x-roles` qué grupos de Cognito pueden llamarla
 | Archivo | Contenido |
 |---|---|
 | `MapaServicios/MapaServicios_Componentes.puml` | Componentes: frontend, Cognito, API Gateway, un componente Lambda por GC con sus rutas, dependencias entre GC e infraestructura (RDS, S3, SNS, CloudWatch). Se edita a mano. |
-| `MapaServicios/MapaServicios_Clases.puml` | Vista general (maestro): una interfaz de servicio por GC con todos sus métodos. **Generado.** |
-| `GC-N/GC-N_DiagramaClases.puml` | Clases de servicio (método, parámetros, retorno, ruta, roles) y DTO de cada GC. **Generado.** |
+| `MapaServicios/MapaServicios_Clases.puml` | Vista general (maestro): una clase de servicio por GC con sus atributos (dependencias) y todos sus métodos. **Generado.** |
+| `GC-N/GC-N_DiagramaClases.puml` | Clases de servicio (atributos = repositorio, clientes de otros GC, S3; métodos con parámetros, retorno, ruta y roles) y DTO de cada GC con sus campos. **Generado.** |
+
+Los servicios son Lambdas sin estado: sus **atributos** son sus dependencias (repositorio de su
+esquema RDS, clientes HTTP de otros GC, almacenamiento S3); los **datos** están en los DTO.
+Las dependencias por servicio se configuran en `ATRIBUTOS` del script.
 
 Los diagramas de clases se generan desde los contratos JSON; no se editan a mano:
 

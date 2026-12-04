@@ -6,6 +6,8 @@ title GC-3: Gestión de docentes\n<size:11>Diagrama de clases · servicios y DTO
 
 package "GC-3 · Servicios (AWS Lambda)" <<Rectangle>> {
   class DocentesService <<servicio>> {
+    -repositorio: DocentesRepositorio
+    --
     +consultarDocentes(estatus?: EstatusDocente): List<Docente>
     <size:9><color:#5B6B7F>GET /api/v1/docentes → 200 · Administrador</color></size>
     ..
@@ -16,6 +18,9 @@ package "GC-3 · Servicios (AWS Lambda)" <<Rectangle>> {
     <size:9><color:#5B6B7F>GET /api/v1/docentes/{id}/carga-academica → 200 · Administrador</color></size>
   }
   class AsignacionesService <<servicio>> {
+    -repositorio: AsignacionesRepositorio
+    -clienteGC4: ClienteGC4Oferta
+    --
     +asignarDocente(cuerpo: AsignacionDatos): ConfirmacionAsignacion
     <size:9><color:#5B6B7F>POST /api/v1/asignaciones → 201 · Administrador</color></size>
     ..
@@ -61,9 +66,9 @@ package "GC-3 · DTO (JSON)" <<Rectangle>> {
   class CargaAcademicaMateriaGrupo <<dto>> {
     idGrupo?: Long
     claveGrupo?: String
-    horarios?: List<Sesion>
+    horarios?: List<SesionHorario>
   }
-  class Sesion <<dto>> {
+  class SesionHorario <<dto>> {
     dia: Dia
     horaInicio: String
     horaFin: String
@@ -111,8 +116,8 @@ Docente --> EstatusDocente
 DocenteEdicion --> EstatusDocente
 CargaAcademica "1" *-- "0..*" CargaAcademicaMateria
 CargaAcademicaMateria "1" *-- "0..*" CargaAcademicaMateriaGrupo
-CargaAcademicaMateriaGrupo "1" *-- "0..*" Sesion
-Sesion --> Dia
+CargaAcademicaMateriaGrupo "1" *-- "0..*" SesionHorario
+SesionHorario --> Dia
 
 note as Errores
   Todo error responde **Error** {codigo, mensaje, campos[]}
