@@ -4,139 +4,108 @@ skinparam shadowing false
 skinparam roundcorner 8
 skinparam sequenceMessageAlign center
 
-actor "Usuario\n(Alumno / Docente /\nAdmin Gestión / SuperAdmin)" as U
-participant "Frontend Web (SPA)" as FE
-participant "Amazon Cognito\n(User Pool + Managed Login)" as COG
-participant "Backend Distribuido\n(ALB + API en EC2)" as BE
-database "Base de Datos\n(usuarios, asignaciones, auditoría)" as DB
-participant "Amazon S3\n(IAM Role / Instance Profile)" as S3
+actor "Usuario\n(Alumno / Docente / Administrador)" as U
+participant "Aplicación Web\n(SPA + Amplify Auth)" as FE
+participant "Amazon Cognito\n(User Pool)" as COG
+participant "Backend (API)" as BE
 
-group #F0F4F8 Fase 1: Autenticación (OAuth 2.0 Authorization Code + PKCE, Managed Login)
-    U -> FE : Abre el sistema e inicia sesión
-    FE -> FE : Genera state, code_verifier y code_challenge (S256)
-    FE --> U : Redirige a Cognito /oauth2/authorize\n(client_id, redirect_uri, scope, state, code_challenge)
-    U -> COG : Ingresa boleta/correo y contraseña\n(en Managed Login, no en el Frontend)
-    COG -> COG : Valida credenciales y estado CONFIRMED\n+ MFA si aplica (ver nota)
-    note right of COG
-      El MFA de Cognito se define por User Pool
-      (OFF / OPTIONAL / REQUIRED), no por grupo.
-      Opciones: REQUIRED para todos, o un User Pool
-      aparte para personal (AdminGestion / SuperAdmin).
-    end note
-    COG --> U : Redirige a redirect_uri?code=...&state=...
-    U -> FE : Callback con code y state
-    FE -> FE : Verifica que state coincida con el enviado
-    FE -> COG : POST /oauth2/token\n(grant_type=authorization_code, code, code_verifier, redirect_uri)
-    COG --> FE : ID Token + Access Token + Refresh Token
+note over COG
+  Configuración MVP (GC-01):
+  username = número de cuenta, sin auto-registro, sin IdP externos
+  Grupos: Alumno, Docente, Administrador
+  App Client público (sin secret): SRP + Refresh Token
+  Access Token / ID Token = 30 min
+  Recuperación de contraseña por correo verificado
+end note
+
+group #F0F4F8 Fase 1: Autenticación (Amplify + SRP, sin Hosted UI)
+    U -> FE : Ingresa número de cuenta y contraseña
+    FE -> FE : Valida campos requeridos
+    FE -> COG : signIn() → InitiateAuth\n(USER_SRP_AUTH, SRP_A; la contraseña no viaja)
+    COG --> FE : Challenge PASSWORD_VERIFIER\n(SRP_B, SALT, SECRET_BLOCK)
+    FE -> COG : RespondToAuthChallenge (prueba SRP)
+    alt Credenciales válidas y estado CONFIRMED
+        COG --> FE : ID Token + Access Token (30 min) + Refresh Token
+        FE -> FE : Amplify guarda la sesión
+    else Primer ingreso (FORCE_CHANGE_PASSWORD)
+        COG --> FE : Challenge NEW_PASSWORD_REQUIRED
+        FE --> U : Solicita definir una nueva contraseña
+        U -> FE : Captura la nueva contraseña
+        FE -> COG : confirmSignIn() → RespondToAuthChallenge
+        COG --> FE : ID Token + Access Token (30 min) + Refresh Token
+    else Credenciales inválidas o bloqueo temporal
+        COG --> FE : 400 NotAuthorizedException (mensaje genérico)
+        FE --> U : "Número de cuenta o contraseña incorrectos"
+    end
 end
 
-group #EBF8F2 Fase 2: Autorización exitosa (Alumno consulta su propio Kardex)
-    U -> FE : Solicita su Kardex
-    FE -> BE : GET /api/v1/me/kardex\nAuthorization: Bearer <Access Token>
+group #EBF8F2 Fase 2: Redirección a la pantalla del rol
+    FE -> BE : GET /api/v1/auth/me\nAuthorization: Bearer <Access Token>
     opt La llave (kid) no está en caché
         BE -> COG : GET /.well-known/jwks.json
         COG --> BE : Llaves públicas (JWKS)
     end
     BE -> BE : Valida firma RS256, exp, iss (User Pool),\ntoken_use = access y client_id
-    BE -> DB : Busca usuario por sub (identidad inmutable)
-    DB --> BE : boleta, estatus (activo / inscrito)
-    BE -> BE : Autoriza: cognito:groups contiene "Alumno"\ny el recurso pertenece a la boleta ligada al sub
-    BE -> DB : Consulta datos del Kardex
-    DB --> BE : Datos del Kardex
-    opt El Kardex incluye PDF almacenado en S3
-        BE -> BE : Genera URL prefirmada\n(firma local con el IAM Role, expira en pocos minutos)
-    end
-    BE --> FE : 200 OK + datos del Kardex (+ URL prefirmada)
-    opt Descarga del PDF
-        FE -> S3 : GET URL prefirmada
-        S3 --> FE : PDF del Kardex
-    end
-    FE --> U : Muestra Kardex en pantalla
+    BE -> BE : Lee cognito:groups y lo traduce a rol,\npermisos estáticos y ruta de inicio
+    BE --> FE : 200 OK {rol, rutaInicio}
+    FE --> U : Navega a la pantalla del rol\n(/alumno, /docente o /admin)
 end
 
-group #FEF2F2 Fase 3: Denegaciones (401, 403 por rol y 403/404 por IDOR)
-    == 401: token ausente, expirado o inválido ==
-    FE -> BE : GET /api/v1/me/kardex (Access Token expirado)
-    BE --> FE : 401 Unauthorized
-    FE -> COG : POST /oauth2/token (grant_type=refresh_token)
-    alt Refresh Token vigente
-        COG --> FE : Nuevo Access Token / ID Token
-        FE -> BE : Reintenta la petición original
-    else Refresh Token expirado o revocado
-        COG --> FE : invalid_grant
-        FE --> U : Redirige a inicio de sesión
-    end
-
-    == 403: escalamiento vertical (rol insuficiente) ==
-    U -> FE : Alumno intenta capturar calificaciones
-    FE -> BE : POST /api/v1/actas (token de Alumno)
-    BE -> BE : Firma JWT válida, pero cognito:groups\nno contiene "Docente"
-    BE --> FE : 403 Forbidden (acceso denegado por rol)
-    BE -> BE : Registra intento denegado (CloudWatch / auditoría)
-    FE --> U : Muestra mensaje de permisos insuficientes
-
-    == 403/404: escalamiento horizontal (IDOR) ==
-    U -> FE : Alumno cambia la boleta en la URL
-    FE -> BE : GET /api/v1/alumnos/2026999999/kardex\n(token del alumno 2026601489)
-    BE -> DB : Busca boleta ligada al sub del token
-    DB --> BE : 2026601489
-    BE -> BE : Rol "Alumno" correcto, pero la boleta del recurso\nes distinta a la del token y el rol no es de personal
-    BE --> FE : 403 Forbidden (o 404 para no revelar existencia)
-    BE -> BE : Registra intento denegado (CloudWatch / auditoría)
-    FE --> U : Muestra mensaje de acceso denegado
-end
-
-group #FFF8E6 Fase 4: Docente captura calificaciones (rol + asignación)
-    U -> FE : Docente captura el acta de su grupo
-    FE -> BE : POST /api/v1/actas\nBearer <Access Token>, {grupoId, periodo, calificaciones}
-    BE -> BE : Valida JWT y que cognito:groups contenga "Docente"
-    BE -> DB : ¿El sub está asignado a ese grupo / materia / periodo\ny el acta sigue abierta?
-    alt Asignado y acta abierta
-        BE -> DB : Guarda calificaciones + auditoría (quién, cuándo, valores)
-        BE --> FE : 201 Created
-    else No asignado o acta cerrada
-        BE --> FE : 403 Forbidden
-    end
-    FE --> U : Muestra resultado
-end
-
-group #F3F0FF Fase 5: Administrador de Gestión (MFA + alcance)
-    U -> FE : Abre o cierra periodos, gestiona grupos e inscripciones
-    FE -> BE : PUT /api/v1/admin/periodos/:id\nBearer <Access Token>
-    BE -> BE : Valida JWT y que cognito:groups contenga "AdminGestion"
-    BE -> DB : Valida alcance (escuela / carrera / plantel asignado al sub)
-    alt Dentro de su alcance
-        BE -> DB : Aplica el cambio + auditoría
+group #FFF8E6 Fase 3: Autorización por rol en cada request
+    U -> FE : Usa una función de su pantalla
+    FE -> BE : Request a /api/v1/alumno/** , /docente/** o /admin/**\nAuthorization: Bearer <Access Token>
+    BE -> BE : Valida JWT (firma, exp, iss, token_use, client_id)
+    BE -> BE : Compara cognito:groups con el rol que exige la ruta\n(alumno → Alumno, docente → Docente, admin → Administrador)
+    alt El rol coincide
         BE --> FE : 200 OK
-    else Fuera de su alcance
+        FE --> U : Muestra la información
+    else El rol no coincide (ej. Alumno llama a /admin/**)
         BE --> FE : 403 Forbidden
+        FE --> U : Mensaje de permisos insuficientes\ny regreso a su pantalla de inicio
     end
-    FE --> U : Muestra resultado
 end
 
-group #FDF2E9 Fase 6: SuperAdmin (alta, baja y cambio de rol de usuarios)
-    U -> FE : Da de alta un usuario (alumno, docente o admin)
-    FE -> BE : POST /api/v1/superadmin/usuarios\n{correo, boleta, grupo}
-    BE -> BE : Valida JWT y que cognito:groups contenga "SuperAdmin"
-    BE -> COG : AdminCreateUser\n(IAM Role de identidad con mínimo privilegio)
-    COG --> BE : Usuario creado (FORCE_CHANGE_PASSWORD) + correo de invitación
-    BE -> COG : AdminAddUserToGroup (Alumno / Docente / AdminGestion)
-    BE -> DB : Registra sub, boleta y estatus + auditoría
-    BE --> FE : 201 Created
-
-    U -> FE : Da de baja o cambia el rol de un usuario
-    FE -> BE : PATCH /api/v1/superadmin/usuarios/:sub
-    BE -> BE : Valida JWT y que cognito:groups contenga "SuperAdmin"
-    BE -> COG : AdminDisableUser o AdminRemoveUserFromGroup\n+ AdminUserGlobalSignOut
-    BE -> DB : Actualiza estatus / rol + auditoría
-    BE --> FE : 200 OK
-    FE --> U : Muestra resultado
+group #F3F0FF Fase 4: Sesión (vigencia de 30 minutos y renovación)
+    FE -> FE : fetchAuthSession() detecta Access Token vencido
+    FE -> COG : InitiateAuth (REFRESH_TOKEN_AUTH)
+    alt Refresh Token vigente
+        COG --> FE : Nuevo Access Token / ID Token (30 min)
+        FE -> BE : Reintenta la request con el token nuevo
+        BE --> FE : 200 OK
+    else Refresh Token expirado o revocado
+        COG --> FE : 400 NotAuthorizedException
+        FE -> FE : Limpia la sesión local
+        FE --> U : Redirige al login ("Tu sesión expiró")
+    end
+    opt Un token vencido o inválido llega al Backend
+        FE -> BE : Request con token vencido o manipulado
+        BE --> FE : 401 Unauthorized
+        FE --> U : Redirige al login
+    end
 end
 
-group #F5F5F5 Fase 7: Cierre de sesión
+group #FDF2E9 Fase 5: Recuperación de contraseña
+    U -> FE : Selecciona "Olvidé mi contraseña" e ingresa su número de cuenta
+    FE -> COG : resetPassword() → ForgotPassword(username)
+    COG --> U : Envía código de verificación al correo registrado
+    COG --> FE : CodeDeliveryDetails (destino enmascarado)
+    FE --> U : Pide el código y la nueva contraseña
+    U -> FE : Captura código y nueva contraseña
+    FE -> COG : confirmResetPassword() → ConfirmForgotPassword
+    alt Código válido y contraseña cumple la política
+        COG --> FE : 200 OK
+        FE --> U : Redirige al login
+    else Código inválido o expirado, política incumplida o demasiados intentos
+        COG --> FE : 400 CodeMismatchException / ExpiredCodeException /\nInvalidPasswordException / LimitExceededException
+        FE --> U : Muestra el error y permite reintentar
+    end
+end
+
+group #F5F5F5 Fase 6: Cierre de sesión
     U -> FE : Cierra sesión
-    FE -> COG : POST /oauth2/revoke (Refresh Token)
-    FE -> FE : Elimina tokens del navegador
-    FE --> U : Redirige a Cognito /logout y luego a la pantalla de login
+    FE -> COG : signOut({ global: true }) → GlobalSignOut
+    COG --> FE : 200 OK (Refresh Tokens invalidados)
+    FE -> FE : Elimina la sesión local
+    FE --> U : Redirige al login
 end
 @enduml
