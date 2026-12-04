@@ -1,25 +1,7 @@
 @startuml
-title Diagrama de secuencia · GC-2 Gestión de alumnos\n<size:11>Operaciones del contrato de la API con entradas, salidas y respuestas · Sprint 1</size>
+!include ../estilo-secuencia.iuml
 
-skinparam backgroundColor #FFFFFF
-skinparam shadowing false
-skinparam defaultFontName Helvetica
-skinparam sequenceMessageAlign center
-skinparam responseMessageBelowArrow false
-skinparam ParticipantBorderColor #6C8EBF
-skinparam DatabaseBorderColor #82B366
-skinparam ActorBackgroundColor #FFF2CC
-skinparam ActorBorderColor #666666
-skinparam SequenceGroupBorderColor #7A7A7A
-skinparam SequenceDividerBackgroundColor #EEF1F5
-skinparam SequenceDividerBorderColor #9AA5B4
-skinparam NoteBackgroundColor #FFFBE6
-skinparam NoteBorderColor #D6B656
-skinparam LegendBackgroundColor #FFFBE6
-skinparam LegendBorderColor #D6B656
-skinparam LegendFontSize 10
-
-autonumber
+title GC-2: Gestión de alumnos\n<size:11>Diagrama de secuencia · SAES · contrato /api/v1</size>
 
 actor "Administrador\n(gestión escolar)" as GES
 actor "Alumno" as ALU
@@ -43,31 +25,32 @@ legend top right
 endlegend
 
 
-== 1. Acceder al módulo · POST /api/auth/login (GC-1) ==
+== 1. Acceder al módulo · Cognito (Amplify signIn) + GET /api/v1/auth/me (GC-1) ==
 
-GES -> WEB : Capturar usuario y contraseña
+GES -> WEB : Capturar número de cuenta y contraseña
 activate WEB
-WEB -> API : POST /api/auth/login\n<size:10>{usuario, contrasena}</size>
-activate API
-API -> GC1 : Autenticar usuario
+WEB -> GC1 : signIn() → InitiateAuth (USER_SRP_AUTH)\n<size:10>la contraseña no viaja; flujo definido por Cognito (ver GC-1)</size>
 activate GC1
 alt Credenciales incorrectas
-    GC1 --> WEB : 401 Unauthorized\n<size:10>{codigo: CREDENCIALES_INVALIDAS, mensaje, campos}</size>
-    WEB --> GES : Mostrar «Usuario o contraseña incorrectos»
+    GC1 --> WEB : 400 NotAuthorizedException
+    WEB --> GES : Mostrar «Número de cuenta o contraseña incorrectos»
 else Credenciales correctas
-    GC1 --> WEB : 200 OK\n<size:10>{token, rol, expira_en}</size>
+    GC1 --> WEB : ID Token + Access Token (30 min) + Refresh Token
+    deactivate GC1
+    WEB -> API : GET /api/v1/auth/me\n<size:10>Authorization: Bearer <Access Token></size>
+    activate API
+    API --> WEB : 200 OK\n<size:10>{rol, rutaInicio}</size>
+    deactivate API
     WEB --> GES : Mostrar el módulo de gestión de alumnos
 end
-deactivate GC1
-deactivate API
 deactivate WEB
 
 
-== 2. Registrar alumno · POST /api/alumnos ==
+== 2. Registrar alumno · POST /api/v1/alumnos ==
 
 GES -> WEB : Capturar los datos del alumno
 activate WEB
-WEB -> API : POST /api/alumnos\n<size:10>{nombre, primer_apellido, segundo_apellido, curp, fecha_nacimiento, correo}</size>
+WEB -> API : POST /api/v1/alumnos\n<size:10>{nombre, primer_apellido, segundo_apellido, curp, fecha_nacimiento, correo}</size>
 activate API
 API -> GC1 : Validar token y permiso
 API -> GC2 : Invocar «registrar alumno»
@@ -104,11 +87,11 @@ deactivate API
 deactivate WEB
 
 
-== 3. Consultar alumnos · GET /api/alumnos ==
+== 3. Consultar alumnos · GET /api/v1/alumnos ==
 
 GES -> WEB : Buscar por boleta, CURP o nombre
 activate WEB
-WEB -> API : GET /api/alumnos?criterio=\n<size:10>criterio: boleta, CURP o nombre</size>
+WEB -> API : GET /api/v1/alumnos?criterio=\n<size:10>criterio: boleta, CURP o nombre</size>
 activate API
 API -> GC1 : Validar token y permiso
 activate GC1
@@ -131,11 +114,11 @@ deactivate API
 deactivate WEB
 
 
-== 4. Consultar alumno · GET /api/alumnos/{id} ==
+== 4. Consultar alumno · GET /api/v1/alumnos/{boleta} ==
 
 GES -> WEB : Seleccionar un alumno
 activate WEB
-WEB -> API : GET /api/alumnos/{id}\n<size:10>id del alumno en la ruta</size>
+WEB -> API : GET /api/v1/alumnos/{boleta}\n<size:10>boleta del alumno en la ruta</size>
 activate API
 API -> GC1 : Validar token y permiso
 API -> GC2 : Invocar «consultar alumno»
@@ -156,19 +139,19 @@ deactivate API
 deactivate WEB
 
 
-== 5 y 6. Actualizar alumno (alumno o administrador) · PUT /api/alumnos/{id} ==
+== 5 y 6. Actualizar alumno (alumno o administrador) · PUT /api/v1/alumnos/{boleta} ==
 
 alt 5. El alumno actualiza sus datos de contacto
     ALU -> WEB : Modificar correo, teléfono o domicilio
-    WEB -> API : PUT /api/alumnos/{id}\n<size:10>{correo, telefono, domicilio{calle, numero_exterior, numero_interior,</size>\n<size:10>colonia, codigo_postal, municipio_alcaldia, entidad}}</size>
+    WEB -> API : PUT /api/v1/alumnos/{boleta}\n<size:10>{correo, telefono, domicilio{calle, numero_exterior, numero_interior,</size>\n<size:10>colonia, codigo_postal, municipio_alcaldia, entidad}}</size>
 else 6. El administrador actualiza datos y expediente
     GES -> WEB : Modificar los datos del alumno y su expediente
-    WEB -> API : PUT /api/alumnos/{id}\n<size:10>{nombre, primer_apellido, segundo_apellido, curp, fecha_nacimiento, correo, telefono,</size>\n<size:10>domicilio{…}, expediente{documentos[{documento_id, tipo_documento}]}}</size>
+    WEB -> API : PUT /api/v1/alumnos/{boleta}\n<size:10>{nombre, primer_apellido, segundo_apellido, curp, fecha_nacimiento, correo, telefono,</size>\n<size:10>domicilio{…}, expediente{documentos[{documento_id, tipo_documento}]}}</size>
 end
 API -> GC1 : Validar token y permiso
 API -> GC2 : Invocar «actualizar alumno»
 activate GC2
-GC2 -> DB : Buscar alumno por id\n(rol alumno: también por boleta del token)
+GC2 -> DB : Buscar alumno por boleta\n(rol alumno: la boleta debe ser la del token)
 activate DB
 DB --> GC2 : 0 filas o datos actuales
 alt No existe, o el alumno no es el dueño del perfil
@@ -194,11 +177,11 @@ deactivate DB
 deactivate GC2
 
 
-== 7. Consultar expediente · GET /api/alumnos/{id}/expediente ==
+== 7. Consultar expediente · GET /api/v1/alumnos/{boleta}/expediente ==
 
 GES -> WEB : Abrir el expediente del alumno
 activate WEB
-WEB -> API : GET /api/alumnos/{id}/expediente\n<size:10>id del alumno en la ruta</size>
+WEB -> API : GET /api/v1/alumnos/{boleta}/expediente\n<size:10>boleta del alumno en la ruta</size>
 activate API
 API -> GC1 : Validar token y permiso
 activate GC1
@@ -215,7 +198,7 @@ else Con permiso
         GC2 --> WEB : 404 Not Found\n<size:10>{codigo: ALUMNO_NO_ENCONTRADO, mensaje, campos}</size>
         WEB --> GES : Mostrar «Alumno no encontrado»
     else El alumno existe
-        GC2 -> GC6 : GET /api/alumnos/{id}/calificaciones
+        GC2 -> GC6 : GET /api/v1/alumnos/{boleta}/calificaciones
         activate GC6
         alt GC-6 no tiene calificaciones del alumno
             GC6 --> GC2 : 404 Not Found → calificaciones: []
@@ -235,11 +218,11 @@ deactivate API
 deactivate WEB
 
 
-== 8. Actualizar situación administrativa · PATCH /api/alumnos/{id}/situacion ==
+== 8. Actualizar situación administrativa · PATCH /api/v1/alumnos/{boleta}/situacion ==
 
 GES -> WEB : Elegir la nueva situación\ny capturar el motivo
 activate WEB
-WEB -> API : PATCH /api/alumnos/{id}/situacion\n<size:10>{situacion_nueva, motivo}</size>
+WEB -> API : PATCH /api/v1/alumnos/{boleta}/situacion\n<size:10>{situacion_nueva, motivo}</size>
 activate API
 API -> GC1 : Validar token y permiso
 note right of GC1
@@ -272,9 +255,9 @@ deactivate API
 deactivate WEB
 
 
-== 9. Consultar alumno desde GC-5 antes de inscribirlo · GET /api/alumnos/{id} ==
+== 9. Consultar alumno desde GC-5 antes de inscribirlo · GET /api/v1/alumnos/{boleta} ==
 
-GC5 -> API : GET /api/alumnos/{id}\n<size:10>id del alumno en la ruta · token de servicio</size>
+GC5 -> API : GET /api/v1/alumnos/{boleta}\n<size:10>boleta del alumno en la ruta · token de servicio</size>
 activate GC5
 activate API
 API -> GC1 : Validar token de servicio
@@ -296,16 +279,16 @@ deactivate API
 deactivate GC5
 
 
-== 10. Consultar su situación (alumno) · GET /api/alumnos/{id} ==
+== 10. Consultar su situación (alumno) · GET /api/v1/alumnos/{boleta} ==
 
 ALU -> WEB : Abrir «Mi situación»
 activate WEB
-WEB -> API : GET /api/alumnos/{id}\n<size:10>id del propio alumno en la ruta</size>
+WEB -> API : GET /api/v1/alumnos/{boleta}\n<size:10>boleta del propio alumno en la ruta</size>
 activate API
 API -> GC1 : Validar token y permiso
 API -> GC2 : Invocar «consultar alumno»
 activate GC2
-GC2 -> DB : Buscar alumno por id\ny boleta del token
+GC2 -> DB : Buscar alumno por boleta\n(debe ser la boleta del token)
 activate DB
 DB --> GC2 : 0 filas o el alumno con su historial
 alt No existe o no es su propio perfil

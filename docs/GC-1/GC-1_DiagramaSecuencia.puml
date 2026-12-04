@@ -1,8 +1,7 @@
 @startuml
-autonumber
-skinparam shadowing false
-skinparam roundcorner 8
-skinparam sequenceMessageAlign center
+!include ../estilo-secuencia.iuml
+
+title GC-1: Identidad y acceso\n<size:11>Diagrama de secuencia · SAES · contrato /api/v1</size>
 
 actor "Usuario\n(Alumno / Docente / Administrador)" as U
 participant "Aplicación Web\n(SPA + Amplify Auth)" as FE
@@ -53,13 +52,13 @@ end
 
 group #FFF8E6 Fase 3: Autorización por rol en cada request
     U -> FE : Usa una función de su pantalla
-    FE -> BE : Request a /api/v1/alumno/** , /docente/** o /admin/**\nAuthorization: Bearer <Access Token>
+    FE -> BE : Request a un recurso de /api/v1/** (ej. /alumnos, /docentes,\n/inscripciones)  Authorization: Bearer <Access Token>
     BE -> BE : Valida JWT (firma, exp, iss, token_use, client_id)
-    BE -> BE : Compara cognito:groups con el rol que exige la ruta\n(alumno → Alumno, docente → Docente, admin → Administrador)
-    alt El rol coincide
+    BE -> BE : Compara cognito:groups con los grupos permitidos\npara esa operación (método + ruta), y para el grupo Alumno\nverifica que la {boleta} de la ruta sea la del token (username)
+    alt El rol está permitido
         BE --> FE : 200 OK
         FE --> U : Muestra la información
-    else El rol no coincide (ej. Alumno llama a /admin/**)
+    else El rol no está permitido (ej. Alumno llama a PATCH /alumnos/{boleta}/situacion)
         BE --> FE : 403 Forbidden
         FE --> U : Mensaje de permisos insuficientes\ny regreso a su pantalla de inicio
     end

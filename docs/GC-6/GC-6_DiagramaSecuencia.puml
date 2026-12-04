@@ -1,9 +1,7 @@
-
 @startuml
-title GC-6: Evaluacion y Calificaciones
+!include ../estilo-secuencia.iuml
 
-autonumber
-skinparam responseMessageBelowArrow true
+title GC-6: Evaluación y calificaciones\n<size:11>Diagrama de secuencia · SAES · contrato /api/v1</size>
 
 actor "Profesor" as Prof
 actor "Gestion Escolar" as Gestion
@@ -13,13 +11,14 @@ participant "Sistema de Gestion Escolar" as SGE
 participant "Modulo de Evaluaciones" as ModEval
 participant "Modulo de Calificaciones" as ModCal
 participant "Modulo de Consolidacion" as ModCon
+participant "GC-1 Identidad y acceso\n(Amazon Cognito)" as COG
 database "Base de Datos" as DB
 
 == Captura de evaluaciones ==
 
 Prof -> SGE : Iniciar sesion
-SGE -> DB : Validar credenciales
-DB --> SGE : Usuario y permisos
+SGE -> COG : signIn() (SRP, flujo de GC-1)
+COG --> SGE : Tokens con cognito:groups = Docente
 
 alt Credenciales validas
     SGE --> Prof : Acceso al sistema
@@ -105,8 +104,8 @@ end
 == Consolidacion academica ==
 
 Gestion -> SGE : Iniciar sesion
-SGE -> DB : Validar credenciales y permisos
-DB --> SGE : Usuario y permisos
+SGE -> COG : signIn() (SRP, flujo de GC-1)
+COG --> SGE : Tokens con cognito:groups = Administrador
 
 alt Credenciales validas
     SGE --> Gestion : Acceso al sistema
@@ -137,12 +136,12 @@ end
 == Consulta de resultados ==
 
 Alum -> SGE : Iniciar sesion
-SGE -> DB : Validar credenciales y permisos
-DB --> SGE : Confirmar identidad
+SGE -> COG : signIn() (SRP, flujo de GC-1)
+COG --> SGE : Tokens con cognito:groups = Alumno
 
 alt Credenciales validas
     Alum -> SGE : Consultar calificaciones
-    SGE -> ModCal : Solicitar resultados del alumno
+    SGE -> ModCal : GET /api/v1/alumnos/{boleta}/calificaciones\n(boleta del token; tambien la consume GC-2)
     ModCal -> DB : Consultar resultados publicados
     DB --> ModCal : Calificaciones y promedios
     ModCal --> SGE : Enviar resultados

@@ -1,0 +1,178 @@
+@startuml
+!include ../estilo-secuencia.iuml
+
+title GC-4: Gestión de la oferta académica\n<size:11>Diagrama de secuencia · SAES · contrato /api/v1</size>
+
+actor "Administrador académico" as Admin
+participant "Portal web\n(Módulo de Oferta Académica)" as UI
+participant "Amazon API Gateway\n(Authorizer Cognito, GC-1)" as API
+participant "Lambda\nGestor de Materias" as GM
+participant "Lambda\nGestor de Grupos" as GG
+participant "Lambda\nGestor de Cupos" as GC
+participant "Lambda\nGestor de Horarios" as GH
+participant "GC-5\nInscripciones" as G5
+database "Base de Datos SAES\n(Amazon RDS)" as BD
+
+legend top right
+  <b>Cómo leer</b>
+  Encabezado: Authorization: Bearer <Access Token> (Cognito, ver GC-1)
+  Token inválido o vencido → 401 · grupo no permitido → 403
+  Escritura: grupo Administrador · Lectura: cualquier usuario autenticado
+  PATCH /cupo: solo servicios internos (GC-5)
+  Todo error regresa {codigo, mensaje, campos}
+endlegend
+
+== 1. Acceso a la oferta académica · GET /api/v1/materias ==
+
+Admin -> UI: Ingresar al módulo de oferta académica
+UI -> API: GET /api/v1/materias?periodo=
+API -> GM: consultarMaterias(periodo)
+GM -> BD: Consultar materias registradas
+BD --> GM: 0 o más materias
+GM --> UI: 200 OK\n<size:10>[{clave, nombre, creditos}]</size>
+UI --> Admin: Mostrar catálogo de materias
+
+== 2. Consultar materia · GET /api/v1/materias/{clave} ==
+
+Admin -> UI: Seleccionar una materia
+UI -> API: GET /api/v1/materias/{clave}
+API -> GM: consultarMateria(clave)
+GM -> BD: Consultar datos de la materia
+BD --> GM: 0 filas o la materia
+
+alt La materia existe
+    GM --> UI: 200 OK\n<size:10>{clave, nombre, descripcion, creditos}</size>
+    UI --> Admin: Presentar datos de la materia
+else No existe
+    GM --> UI: 404 Not Found\n<size:10>{codigo: MATERIA_NO_ENCONTRADA, mensaje, campos}</size>
+    UI --> Admin: Mostrar «Materia no encontrada»
+end
+
+== 3. Consultar grupos · GET /api/v1/grupos ==
+
+Admin -> UI: Consultar grupos de la materia
+UI -> API: GET /api/v1/grupos?claveMateria=&periodo=
+API -> GG: consultarGrupos(claveMateria, periodo)
+GG -> BD: Buscar grupos por clave de materia y periodo
+BD --> GG: 0 o más grupos
+GG --> UI: 200 OK\n<size:10>[{id, claveGrupo, claveMateria, periodo, cupoTotal, disponibles}]</size>\n<size:10>lista vacía [] si no hay grupos</size>
+UI --> Admin: Mostrar grupos o «No hay grupos registrados»
+
+== 4. Registrar grupo · POST /api/v1/grupos ==
+
+Admin -> UI: Capturar datos del grupo
+UI -> API: POST /api/v1/grupos\n<size:10>{claveMateria, claveGrupo, periodo, cupoTotal}</size>
+API -> GG: registrarGrupo(datos)
+GG -> GG: Validar obligatorios y cupoTotal > 0
+
+alt Datos inválidos
+    GG --> UI: 400 Bad Request\n<size:10>{codigo: DATOS_INVALIDOS, mensaje, campos}</size>
+    UI --> Admin: Marcar campos con error
+else Datos válidos
+    GG -> BD: Buscar materia y grupo (claveMateria, claveGrupo, periodo)
+    BD --> GG: Resultado
+    alt La materia no existe
+        GG --> UI: 404 Not Found\n<size:10>{codigo: MATERIA_NO_ENCONTRADA, mensaje, campos}</size>
+    else El grupo ya existe en el periodo
+        GG --> UI: 409 Conflict\n<size:10>{codigo: GRUPO_DUPLICADO, mensaje, campos}</size>
+    else Sin conflictos
+        GG -> BD: Guardar grupo (inscritos = 0)
+        BD --> GG: {id}
+        GG --> UI: 201 Created\n<size:10>{id, claveGrupo, claveMateria, periodo, cupoTotal}</size>
+        UI --> Admin: Mostrar confirmación
+    end
+end
+
+== 5. Consultar y modificar cupo · GET / PUT /api/v1/grupos/{id}/cupo ==
+
+Admin -> UI: Seleccionar grupo
+UI -> API: GET /api/v1/grupos/{id}/cupo
+API -> GC: consultarCupo(id)
+GC -> BD: Consultar capacidad del grupo
+BD --> GC: 0 filas o {cupoTotal, inscritos}
+
+alt El grupo existe
+    GC --> UI: 200 OK\n<size:10>{id, cupoTotal, inscritos, disponibles}</size>
+    UI --> Admin: Mostrar capacidad del grupo
+else No existe
+    GC --> UI: 404 Not Found\n<size:10>{codigo: GRUPO_NO_ENCONTRADO, mensaje, campos}</size>
+end
+
+opt Modificar cupo total
+    Admin -> UI: Capturar nuevo cupo
+    UI -> API: PUT /api/v1/grupos/{id}/cupo\n<size:10>{cupoTotal}</size>
+    API -> GC: asignarCupo(id, cupoTotal)
+    GC -> BD: Consultar inscritos del grupo
+    BD --> GC: {inscritos}
+
+    alt cupoTotal >= inscritos
+        GC -> BD: Actualizar cupoTotal
+        BD --> GC: 1 fila actualizada
+        GC --> UI: 200 OK\n<size:10>{id, cupoTotal, inscritos, disponibles}</size>
+        UI --> Admin: Mostrar cupo actualizado
+    else cupoTotal inválido o menor que inscritos
+        GC --> UI: 400 Bad Request\n<size:10>{codigo: CUPO_INVALIDO, mensaje, campos}</size>
+        UI --> Admin: Solicitar corrección
+    end
+end
+
+== 6. Consultar y asignar horario · GET /api/v1/horarios · PUT /api/v1/grupos/{id}/horario ==
+
+Admin -> UI: Solicitar horarios del grupo
+UI -> API: GET /api/v1/horarios?grupoId=&periodo=
+API -> GH: consultarHorarios(grupoId, periodo)
+GH -> BD: Buscar sesiones del grupo
+BD --> GH: 0 o más sesiones
+GH --> UI: 200 OK\n<size:10>[{grupoId, dia, horaInicio, horaFin, aula}]</size>
+UI --> Admin: Mostrar horarios del grupo
+
+opt Registrar o modificar horario
+    Admin -> UI: Capturar días, horas y aula
+    UI -> API: PUT /api/v1/grupos/{id}/horario\n<size:10>{sesiones: [{dia, horaInicio, horaFin, aula}]}</size>
+    API -> GH: asignarHorario(id, sesiones)
+    GH -> BD: Verificar disponibilidad de aula y horario
+
+    alt Horario disponible
+        GH -> BD: Reemplazar sesiones del grupo
+        BD --> GH: Confirmar operación
+        GH --> UI: 200 OK\n<size:10>{grupoId, sesiones[]}</size>
+        UI --> Admin: Mostrar confirmación
+    else Datos inválidos (horaFin <= horaInicio, día inválido)
+        GH --> UI: 400 Bad Request\n<size:10>{codigo: DATOS_INVALIDOS, mensaje, campos}</size>
+    else Existe conflicto de aula u horario
+        GH --> UI: 409 Conflict\n<size:10>{codigo: CONFLICTO_HORARIO, mensaje, campos}</size>
+        UI --> Admin: Solicitar otro horario
+    end
+end
+
+== 7. Apartar o devolver cupo (consumido por GC-5) · PATCH /api/v1/grupos/{id}/cupo ==
+
+G5 -> API: PATCH /api/v1/grupos/{id}/cupo\n<size:10>{operacion: DESCONTAR | DEVOLVER, cantidad}</size>\n<size:10>token de servicio</size>
+API -> GC: ajustarCupo(id, operacion, cantidad)
+GC -> BD: UPDATE atómico de inscritos\n(DESCONTAR solo si inscritos + cantidad <= cupoTotal)
+BD --> GC: 0 o 1 fila actualizada
+
+alt Grupo no existe
+    GC --> G5: 404 Not Found\n<size:10>{codigo: GRUPO_NO_ENCONTRADO, mensaje, campos}</size>
+else DESCONTAR sin cupo disponible
+    GC --> G5: 409 Conflict\n<size:10>{codigo: SIN_CUPO, mensaje, campos}</size>
+else Operación aplicada
+    GC --> G5: 200 OK\n<size:10>{id, cupoTotal, inscritos, disponibles}</size>
+end
+
+note right of BD
+  El UPDATE condicional evita sobrecupo
+  si dos inscripciones llegan a la vez.
+end note
+
+== 8. Consulta integral · GET /api/v1/oferta-academica ==
+
+Admin -> UI: Consultar oferta académica completa
+UI -> API: GET /api/v1/oferta-academica?periodo=
+API -> GM: consultarOferta(periodo)
+GM -> BD: Consultar materias, grupos, cupos y horarios del periodo
+BD --> GM: Oferta del periodo
+GM --> UI: 200 OK\n<size:10>[{clave, nombre, grupos[{id, claveGrupo, cupoTotal, disponibles,</size>\n<size:10>sesiones[{dia, horaInicio, horaFin, aula}]}]}]</size>
+UI --> Admin: Mostrar oferta académica completa
+
+@enduml

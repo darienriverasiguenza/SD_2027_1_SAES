@@ -1,9 +1,7 @@
 @startuml
-title GC-3: Gestión de docentes
+!include ../estilo-secuencia.iuml
 
-skinparam sequenceMessageAlign center
-skinparam responseMessageBelowArrow true
-skinparam ParticipantPadding 25
+title GC-3: Gestión de docentes\n<size:11>Diagrama de secuencia · SAES · contrato /api/v1</size>
 
 actor Administrador as A
 boundary "Interfaz de gestión" as I
@@ -18,7 +16,7 @@ I --> A: Mostrar menú de gestión
 == Consulta de carga académica ==
 
 A -> I: Seleccionar consultar carga académica\n{idDocente}
-I -> S: GET /api/docentes/{id}/carga-academica
+I -> S: GET /api/v1/docentes/{id}/carga-academica
 S -> BD: Buscar carga académica\n{idDocente}
 BD --> S: Devolver carga académica\n{idDocente, materias, grupos, horarios}
 
@@ -26,17 +24,17 @@ alt Consulta exitosa
     S --> I: 200 - Carga académica\n{idDocente, materias, grupos, horarios}
     I --> A: Mostrar carga académica
 else Solicitud incorrecta
-    S --> I: 400 - Error de solicitud\n{mensajeError}
+    S --> I: 400 - Error de solicitud\n{codigo, mensaje, campos}
     I --> A: Mostrar error
 else Docente no encontrado
-    S --> I: 404 - No encontrado\n{mensajeError}
+    S --> I: 404 - No encontrado\n{codigo, mensaje, campos}
     I --> A: Mostrar error
 end
 
 == Consulta de docentes ==
 
 A -> I: Seleccionar consultar docentes
-I -> S: GET /api/docentes
+I -> S: GET /api/v1/docentes
 S -> BD: Buscar docentes
 BD --> S: Devolver lista de docentes\n{idDocente, nombre, apellidos, correo, estatus}
 
@@ -44,10 +42,10 @@ alt Consulta exitosa
     S --> I: 200 - Lista de docentes\n{idDocente, nombre, apellidos, correo, estatus}
     I --> A: Mostrar docentes
 else No autenticado
-    S --> I: 401 - No autenticado\n{mensajeError}
+    S --> I: 401 - No autenticado\n{codigo, mensaje, campos}
     I --> A: Solicitar autenticación
 else Sin permisos
-    S --> I: 403 - Acceso denegado\n{mensajeError}
+    S --> I: 403 - Acceso denegado\n{codigo, mensaje, campos}
     I --> A: Mostrar error
 end
 
@@ -56,7 +54,7 @@ end
 A -> I: Seleccionar docente\n{idDocente}
 I --> A: Mostrar datos actuales\n{nombre, apellidos, correo, estatus}
 A -> I: Modificar datos del docente\n{nombre, apellidos, correo, estatus}
-I -> S: PUT /api/docentes/{id}\n{nombre, apellidos, correo, estatus}
+I -> S: PUT /api/v1/docentes/{id}\n{nombre, apellidos, correo, estatus}
 S -> S: Validar información
 S -> BD: Actualizar datos del docente\n{idDocente, nombre, apellidos, correo, estatus}
 
@@ -65,10 +63,10 @@ alt Actualización exitosa
     S --> I: 200 - Docente actualizado\n{idDocente, mensajeConfirmacion}
     I --> A: Mostrar confirmación
 else Datos incorrectos
-    S --> I: 400 - Error de solicitud\n{mensajeError}
+    S --> I: 400 - Error de solicitud\n{codigo, mensaje, campos}
     I --> A: Mostrar error
 else Docente no encontrado
-    S --> I: 404 - No encontrado\n{mensajeError}
+    S --> I: 404 - No encontrado\n{codigo, mensaje, campos}
     I --> A: Mostrar error
 end
 
@@ -77,7 +75,7 @@ end
 A -> I: Seleccionar asignar docente
 I --> A: Solicitar docente, materia y grupo
 A -> I: Capturar datos de asignación\n{idDocente, idMateria, idGrupo}
-I -> S: POST /api/asignaciones\n{idDocente, idMateria, idGrupo}
+I -> S: POST /api/v1/asignaciones\n{idDocente, idMateria, idGrupo}
 S -> S: Validar información
 S -> BD: Registrar asignación\n{idDocente, idMateria, idGrupo}
 
@@ -86,17 +84,17 @@ alt Asignación exitosa
     S --> I: 201 - Asignación creada\n{idAsignacion, mensajeConfirmacion}
     I --> A: Mostrar confirmación
 else Datos incorrectos
-    S --> I: 400 - Error de solicitud\n{mensajeError}
+    S --> I: 400 - Error de solicitud\n{codigo, mensaje, campos}
     I --> A: Mostrar error
 else Conflicto de asignación
-    S --> I: 409 - Conflicto\n{mensajeError}
+    S --> I: 409 - Conflicto\n{codigo, mensaje, campos}
     I --> A: Mostrar error
 end
 
 == Consulta de asignaciones ==
 
 A -> I: Seleccionar consultar asignaciones\n{idDocente, idMateria, idGrupo}
-I -> S: GET /api/asignaciones\n{idDocente, idMateria, idGrupo}
+I -> S: GET /api/v1/asignaciones\n{idDocente, idMateria, idGrupo}
 S -> BD: Buscar asignaciones\n{idDocente, idMateria, idGrupo}
 BD --> S: Devolver lista de asignaciones\n{idAsignacion, idDocente, idMateria, idGrupo}
 
@@ -104,10 +102,10 @@ alt Consulta exitosa
     S --> I: 200 - Lista de asignaciones\n{idAsignacion, idDocente, idMateria, idGrupo}
     I --> A: Mostrar asignaciones
 else No autenticado
-    S --> I: 401 - No autenticado\n{mensajeError}
+    S --> I: 401 - No autenticado\n{codigo, mensaje, campos}
     I --> A: Solicitar autenticación
 else Sin permisos
-    S --> I: 403 - Acceso denegado\n{mensajeError}
+    S --> I: 403 - Acceso denegado\n{codigo, mensaje, campos}
     I --> A: Mostrar error
 end
 
@@ -121,7 +119,7 @@ S --> I: Mostrar información\n{idAsignacion, idDocente, idMateria, idGrupo}
 I --> A: Mostrar datos actuales
 
 A -> I: Modificar asignación\n{idDocente, idMateria, idGrupo}
-I -> S: PUT /api/asignaciones/{id}\n{idDocente, idMateria, idGrupo}
+I -> S: PUT /api/v1/asignaciones/{id}\n{idDocente, idMateria, idGrupo}
 S -> S: Validar cambios
 S -> BD: Actualizar asignación\n{idAsignacion, idDocente, idMateria, idGrupo}
 
@@ -130,15 +128,14 @@ alt Actualización exitosa
     S --> I: 200 - Asignación actualizada\n{idAsignacion, mensajeConfirmacion}
     I --> A: Mostrar confirmación
 else Datos incorrectos
-    S --> I: 400 - Error de solicitud\n{mensajeError}
+    S --> I: 400 - Error de solicitud\n{codigo, mensaje, campos}
     I --> A: Mostrar error
 else Asignación no encontrada
-    S --> I: 404 - No encontrado\n{mensajeError}
+    S --> I: 404 - No encontrado\n{codigo, mensaje, campos}
     I --> A: Mostrar error
 else Conflicto de asignación
-    S --> I: 409 - Conflicto\n{mensajeError}
+    S --> I: 409 - Conflicto\n{codigo, mensaje, campos}
     I --> A: Mostrar error
 end
 
 @enduml
-

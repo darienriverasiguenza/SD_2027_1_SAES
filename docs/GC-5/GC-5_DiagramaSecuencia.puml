@@ -1,14 +1,8 @@
 @startuml
-title GC-5: Inscripciones y reinscripciones
-autonumber
-skinparam shadowing false
-skinparam sequenceMessageAlign left
-<style>
-participant {
-  Padding 10
-}
-</style>
-skinparam MaxMessageSize 220
+!include ../estilo-secuencia.iuml
+
+title GC-5: Inscripciones y reinscripciones\n<size:11>Diagrama de secuencia · SAES · contrato /api/v1</size>
+
 
 actor Alumno
 actor "Personal escolar" as ADM
@@ -17,63 +11,74 @@ participant "API Gateway\n(Cognito)" as API
 participant "Lambda\nInscripciones" as INS
 participant "Lambda\nValidaciones" as VAL
 participant "Lambda\nMovimientos" as MOV
+participant "GC-2\nGestión de alumnos" as G2
 participant "GC-4\nOferta académica" as G4
 participant "GC-7\nTrayectoria" as G7
 participant "GC-10\nPeriodos" as G10
 database "RDS" as BD
 
-note over API: Todas las peticiones llegan con token de Cognito.\nSi el token no es válido, API Gateway responde 401.
+note over API
+  Todas las peticiones llegan con Access Token de Cognito (ver GC-1).
+  Token inválido o vencido → 401. Grupo no permitido → 403.
+  Grupo Alumno: la boleta enviada debe ser la del token.
+  Todo error regresa {codigo, mensaje, campos}.
+end note
 
 == 1. Consultar elegibilidad (#10) ==
 Alumno -> UI: Entrar a inscripción o reinscripción
-UI -> API: GET /api/inscripciones/elegibilidad?alumnoId&tipoProceso
+UI -> API: GET /api/v1/inscripciones/elegibilidad?boleta&tipoProceso
 API -> VAL: consultarElegibilidad(boleta, tipoProceso)
-VAL -> G10: GET /api/periodos
-G10 --> VAL: PeriodoEscolar (clave, inicio, fin, vigente)
-VAL -> G7: GET /api/alumnos/{id}/situacion-academica
-G7 --> VAL: EstatusAlumno (estatus, actualizado)
+VAL -> G2: GET /api/v1/alumnos/{boleta}
 
-opt tipoProceso = REINSCRIPCION
-    VAL -> BD: consultar CitaReinscripcion (boleta, periodo)
-    BD --> VAL: CitaReinscripcion (fechaHora, estado)
-end
-
-VAL -> VAL: evaluar periodo vigente, estatus y cita vigente
-VAL --> API: ResultadoElegibilidad (esElegible, motivo)
 alt Alumno existe
-    API --> UI: 200 (esElegible, motivo)
+    G2 --> VAL: 200 {boleta, ..., situacion_actual}
+    VAL -> G10: GET /api/v1/periodos
+    G10 --> VAL: PeriodoEscolar (clave, inicio, fin, vigente)
+    VAL -> G7: GET /api/v1/alumnos/{boleta}/situacion-academica
+    G7 --> VAL: EstatusAlumno (estatus, actualizado)
+
+    opt tipoProceso = REINSCRIPCION
+        VAL -> BD: consultar CitaReinscripcion (boleta, periodo)
+        BD --> VAL: CitaReinscripcion (fechaHora, estado)
+    end
+
+    VAL -> VAL: evaluar periodo vigente, situacion_actual,\nestatus y cita vigente
+    VAL --> API: ResultadoElegibilidad (esElegible, motivo)
+    API --> UI: 200 (ResultadoElegibilidad)
     UI --> Alumno: Habilitar selección o mostrar motivo
 else Alumno no existe
+    G2 --> VAL: 404 {codigo: ALUMNO_NO_ENCONTRADO}
+    VAL --> API: alumno no encontrado
     API --> UI: 404
 end
 
 == 2. Validar selección de materias (#9) ==
 Alumno -> UI: Seleccionar materias y grupos
-UI -> API: POST /api/inscripciones/validacion (boleta, periodo, tipoOperacion, grupos)
+UI -> API: POST /api/v1/inscripciones/validacion (boleta, periodo, tipoOperacion, grupos)
 API -> VAL: validar(boleta, periodo, tipoOperacion, grupos)
-VAL -> G4: GET /api/grupos y GET /api/horarios
+VAL -> G4: GET /api/v1/grupos y GET /api/v1/horarios
 G4 --> VAL: Grupo, HorarioGrupo, Materia (cupo y horarios)
-VAL -> G7: GET /api/alumnos/{id}/historial y /avance
+VAL -> G7: GET /api/v1/alumnos/{boleta}/historial y /avance
 G7 --> VAL: materias aprobadas y créditos
 
 loop por cada ReglaValidacion
-    VAL -> VAL: verificar cupo, traslape (HorarioGrupo),\nprerequisitos (PrerequisitoMateria)\ny límite de créditos (ControlCreditos)
+    VAL -> VAL: verificar cupo, traslape (HorarioGrupo),\nprerrequisitos (PrerequisitoMateria)\ny límite de créditos (ControlCreditos)
 end
 
 VAL --> API: ResultadoValidacion (valido, mensaje)
-API --> UI: 200 (valido, motivos)
+API --> UI: 200 (ResultadoValidacion)
 UI --> Alumno: Mostrar resultado de la validación
 
 == 3. Realizar reinscripción (#4 y #2) ==
 Alumno -> UI: Confirmar reinscripción
-UI -> API: POST /api/reinscripciones (boleta, periodo, grupos)
+UI -> API: POST /api/v1/reinscripciones (boleta, periodo, grupos)
 API -> INS: realizarReinscripcion(boleta, periodo, grupos)
-INS -> VAL: validar(REINSCRIPCION, grupos)
+INS -> VAL: validar(boleta, periodo, REINSCRIPCION, grupos)
 VAL --> INS: ResultadoValidacion
 
 alt valido = true
     loop por cada grupo (apartado de cupo)
-        INS -> G4: PATCH /api/grupos/{id}/cupo (descontar 1)
+        INS -> G4: PATCH /api/v1/grupos/{id}/cupo (descontar 1)
     end
 
     alt Cupo apartado en todos los grupos
@@ -81,40 +86,40 @@ alt valido = true
         INS -> BD: crear ApartadoCupo (fechaInicio, fechaLimite, estado = CONFIRMADO)
         INS -> BD: crear Reinscripcion (folio, boleta, periodo, registro, estado = CONFIRMADA)
         INS -> BD: crear DetalleReinscripcion (folio, claveGrupo, claveMateria, estado)
-        INS -> BD: crear Inscripcion (fecha, estado = ACTIVA) por cada grupo
+        INS -> BD: crear Inscripcion (boleta, fecha, estado = ACTIVA) por cada grupo
         INS -> BD: actualizar CitaReinscripcion (estado = UTILIZADA)
-        INS --> API: Reinscripcion (folio)
-        API --> UI: 201 (folio)
+        INS --> API: Reinscripcion (folio, estado)
+        API --> UI: 201 (Reinscripcion)
         UI --> Alumno: Reinscripción confirmada
     else Algún grupo sin cupo
         G4 --> INS: 409
-        INS -> G4: PATCH /api/grupos/{id}/cupo (devolver cupos ya descontados)
+        INS -> G4: PATCH /api/v1/grupos/{id}/cupo (devolver cupos ya descontados)
         INS --> API: conflicto de cupo
         API --> UI: 409 (grupo sin cupo)
         UI --> Alumno: Elegir otro grupo
     end
 else valido = false
     INS --> API: ResultadoValidacion (mensaje)
-    API --> UI: 409 (motivos)
+    API --> UI: 409 (ResultadoValidacion)
     UI --> Alumno: Mostrar motivos
 end
 
 == 4. Realizar inscripción (#1 y #2) ==
 Alumno -> UI: Confirmar inscripción
-UI -> API: POST /api/inscripciones (boleta, periodo, grupos)
+UI -> API: POST /api/v1/inscripciones (boleta, periodo, grupos)
 API -> INS: realizarInscripcion(boleta, periodo, grupos)
-INS -> VAL: validar(INSCRIPCION, grupos)
+INS -> VAL: validar(boleta, periodo, INSCRIPCION, grupos)
 VAL --> INS: ResultadoValidacion
 
 alt valido = true
-    INS -> G4: PATCH /api/grupos/{id}/cupo (descontar 1 por grupo)
+    INS -> G4: PATCH /api/v1/grupos/{id}/cupo (descontar 1 por grupo)
 
     alt Cupo disponible
         G4 --> INS: 200
         INS -> BD: crear ApartadoCupo (estado = CONFIRMADO)
-        INS -> BD: crear Inscripcion (fecha, estado = ACTIVA) por cada grupo
-        INS --> API: Inscripcion
-        API --> UI: 201
+        INS -> BD: crear Inscripcion (boleta, fecha, estado = ACTIVA) por cada grupo
+        INS --> API: Inscripcion (folio, estado)
+        API --> UI: 201 (Inscripcion)
         UI --> Alumno: Inscripción confirmada
     else Sin cupo
         G4 --> INS: 409
@@ -123,20 +128,20 @@ alt valido = true
     end
 else valido = false
     INS --> API: ResultadoValidacion (mensaje)
-    API --> UI: 409 (motivos)
+    API --> UI: 409 (ResultadoValidacion)
 end
 
 == 5. Descargar comprobante de reinscripción (#5) ==
 Alumno -> UI: Descargar comprobante
-UI -> API: GET /api/reinscripciones/{id}/comprobante
+UI -> API: GET /api/v1/reinscripciones/{folio}/comprobante?boleta
 API -> INS: generarComprobante(folio, boleta)
-INS -> BD: consultar Reinscripcion y DetalleReinscripcion
+INS -> BD: consultar Reinscripcion y DetalleReinscripcion (folio, boleta)
 
 alt Reinscripción existe y es del alumno
     BD --> INS: datos de la reinscripción
     INS -> INS: generar PDF con código QR
     INS -> BD: crear ComprobanteReinscripcion (folio, fechaGeneracion, formato)
-    INS --> API: archivo PDF
+    INS --> API: archivo PDF (ComprobanteReinscripcion)
     API --> UI: 200 (PDF)
     UI --> Alumno: Descargar comprobante
 else No existe
@@ -147,59 +152,59 @@ end
 
 == 6. Registrar movimiento académico (#6 y #7) ==
 Alumno -> UI: Solicitar alta, cambio o baja
-UI -> API: POST /api/movimientos-academicos (boleta, tipo, datos)
+UI -> API: POST /api/v1/movimientos-academicos (boleta, tipo, datos)
 API -> MOV: registrarMovimiento(boleta, tipo, datos)
-MOV -> VAL: validar(tipo, datos)
+MOV -> VAL: validar(boleta, tipo, datos)
 VAL --> MOV: ResultadoValidacion
 
 alt valido = true
     alt tipo = ALTA
-        MOV -> G4: PATCH /api/grupos/{id}/cupo (descontar 1)
+        MOV -> G4: PATCH /api/v1/grupos/{id}/cupo (descontar 1)
         G4 --> MOV: 200
-        MOV -> BD: crear SolicitudMovimiento (folio, tipo, fecha, estado = APLICADA)
-        MOV -> BD: crear ApartadoCupo y Inscripcion (estado = ACTIVA)
+        MOV -> BD: crear SolicitudMovimiento (folio, boleta, tipo, fecha, estado = APLICADA)
+        MOV -> BD: crear ApartadoCupo e Inscripcion (boleta, estado = ACTIVA)
     else tipo = CAMBIO
-        MOV -> G4: PATCH /api/grupos/{id}/cupo (descontar 1 al grupo nuevo, devolver 1 al anterior)
+        MOV -> G4: PATCH /api/v1/grupos/{id}/cupo (descontar 1 al grupo nuevo, devolver 1 al anterior)
         G4 --> MOV: 200
-        MOV -> BD: crear SolicitudMovimiento (estado = APLICADA)
+        MOV -> BD: crear SolicitudMovimiento (boleta, estado = APLICADA)
         MOV -> BD: actualizar Inscripcion (grupo nuevo)
     else tipo = BAJA (parcial, temporal o definitiva)
-        MOV -> BD: crear SolicitudMovimiento (tipo = BAJA, estado = PENDIENTE)
+        MOV -> BD: crear SolicitudMovimiento (boleta, tipo = BAJA, estado = PENDIENTE)
     end
 
     MOV -> BD: crear BitacoraMovimiento (idMovimiento, fechaHora, accion)
     MOV -> BD: crear DetalleMovimiento (campoModificado, valorAnterior, valorNuevo)
     MOV -> BD: crear ResponsableMovimiento (idResponsable, rol, usuario)
     MOV --> API: SolicitudMovimiento (folio, estado)
-    API --> UI: 201 (folio, estado)
+    API --> UI: 201 (SolicitudMovimiento)
     UI --> Alumno: Mostrar resultado (aplicado o pendiente)
 else valido = false
     MOV --> API: ResultadoValidacion (mensaje)
-    API --> UI: 409 (motivos)
+    API --> UI: 409 (ResultadoValidacion)
 else Datos incompletos
     API --> UI: 400
 end
 
 == 7. Aprobar o rechazar baja (#7) ==
 ADM -> UI: Resolver solicitud de baja
-UI -> API: PATCH /api/movimientos-academicos/{id}/estado (decision, observaciones)
+UI -> API: PATCH /api/v1/movimientos-academicos/{folio}/estado (decision, observaciones)
 API -> MOV: resolverMovimiento(folio, decision, observaciones)
-MOV -> BD: consultar SolicitudMovimiento
+MOV -> BD: consultar SolicitudMovimiento (folio)
 
 alt Solicitud en estado PENDIENTE
     MOV -> BD: crear ResolucionBaja (decision, fecha, responsable, observaciones)
 
     alt decision = AUTORIZADA
         MOV -> BD: actualizar Inscripcion (estado = BAJA)
-        MOV -> G4: PATCH /api/grupos/{id}/cupo (devolver 1)
+        MOV -> G4: PATCH /api/v1/grupos/{id}/cupo (devolver 1)
         MOV -> BD: actualizar SolicitudMovimiento (estado = APLICADA)
     else decision = RECHAZADA
         MOV -> BD: actualizar SolicitudMovimiento (estado = RECHAZADA)
     end
 
     MOV -> BD: crear BitacoraMovimiento, DetalleMovimiento (estado anterior y nuevo) y ResponsableMovimiento
-    MOV --> API: SolicitudMovimiento actualizada
-    API --> UI: 200
+    MOV --> API: SolicitudMovimiento (folio, estado)
+    API --> UI: 200 (SolicitudMovimiento)
     UI --> ADM: Mostrar resolución
 else Solicitud no pendiente
     API --> UI: 409
@@ -209,20 +214,20 @@ end
 
 == 8. Consultas (#3 y #8) ==
 Alumno -> UI: Consultar mis inscripciones
-UI -> API: GET /api/inscripciones?alumnoId&periodoId
+UI -> API: GET /api/v1/inscripciones?boleta&periodoId
 API -> INS: obtenerInscripciones(boleta, periodo)
-INS -> BD: consultar Inscripcion (con Grupo y Materia)
+INS -> BD: consultar Inscripcion (boleta, con Grupo y Materia)
 BD --> INS: inscripciones
 INS --> API: lista de Inscripcion
-API --> UI: 200 (lista)
+API --> UI: 200 (lista de Inscripcion)
 UI --> Alumno: Mostrar materias, grupos y estado
 
 ADM -> UI: Consultar historial de movimientos
-UI -> API: GET /api/movimientos-academicos?alumnoId&tipo&estado
+UI -> API: GET /api/v1/movimientos-academicos?boleta&tipo&estado
 API -> MOV: obtenerMovimientos(filtros)
 MOV -> BD: consultar BitacoraMovimiento, DetalleMovimiento y ResponsableMovimiento
 BD --> MOV: movimientos
-MOV --> API: lista de movimientos
-API --> UI: 200 (lista)
+MOV --> API: lista de BitacoraMovimiento
+API --> UI: 200 (lista de BitacoraMovimiento)
 UI --> ADM: Mostrar bitácora
 @enduml
