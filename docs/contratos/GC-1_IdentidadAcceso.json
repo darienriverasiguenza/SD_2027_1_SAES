@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "GC-1 · Identidad y acceso",
-    "version": "1.1.0",
-    "description": "**Autenticación con Amazon Cognito directo.** Las operaciones de sesión del documento\n*Grupos de capacidades* no son rutas del SAES; el frontend las hace contra Cognito con Amplify:\n\n| Operación (PDF) | Ruta propuesta en el PDF | Implementación |\n|---|---|---|\n| Iniciar sesión | `POST /api/auth/login` | `signIn()` → Cognito `InitiateAuth` (USER_SRP_AUTH). Error: `NotAuthorizedException` (equivale a 401) |\n| Cerrar sesión | `POST /api/auth/logout` | `signOut({ global: true })` → Cognito `GlobalSignOut` |\n| Recuperar contraseña | `POST /api/auth/recuperacion` | `resetPassword()` / `confirmResetPassword()` → Cognito `ForgotPassword` / `ConfirmForgotPassword` |\n| Consultar roles | `GET /api/roles` | **Ruta del SAES** (este contrato) |\n| Actualizar permisos | `PUT /api/roles/{id}/permisos` | **Ruta del SAES** (este contrato) |\n\n**Configuración del User Pool (MVP)**\n- `username` = boleta / número de empleado; sin auto-registro; sin IdP externos.\n- Grupos (= roles): `Alumno`, `Docente`, `Administrador`.\n- App Client público (sin secret) con `ALLOW_USER_SRP_AUTH` y `ALLOW_REFRESH_TOKEN_AUTH`.\n- Access Token e ID Token: 30 min. Recuperación de contraseña por correo verificado.\n- App Client M2M (client credentials) para llamadas entre servicios.\n\nLos permisos de cada rol se guardan en RDS (GC-1) y se administran con `/roles`.\n"
+    "version": "2.0.0",
+    "description": "**Autenticación con Amazon Cognito directo.** Las operaciones de sesión del documento\n*Grupos de capacidades* no son rutas del SAES; el frontend las hace contra Cognito con Amplify:\n\n| Operación | Ruta en la propuesta original | Implementación |\n|---|---|---|\n| Iniciar sesión | `POST /api/auth/login` | `signIn()` → Cognito `InitiateAuth` (USER_SRP_AUTH). Error: `NotAuthorizedException` (equivale a 401) |\n| Cerrar sesión | `POST /api/auth/logout` | `signOut({ global: true })` → Cognito `GlobalSignOut` |\n| Recuperar contraseña | `POST /api/auth/recuperacion` | `resetPassword()` / `confirmResetPassword()` → Cognito `ForgotPassword` / `ConfirmForgotPassword` |\n| Consultar roles | `GET /api/roles` | **Ruta del SAES** (este contrato) |\n| Actualizar permisos | `PUT /api/roles/{id}/permisos` | **Ruta del SAES** (este contrato) |\n\n**Configuración del User Pool (MVP)**\n- `username` = boleta / número de empleado; sin auto-registro; sin IdP externos.\n- Grupos (= roles): `Alumno`, `Docente`, `Administrador`.\n- App Client público (sin secret) con `ALLOW_USER_SRP_AUTH` y `ALLOW_REFRESH_TOKEN_AUTH`.\n- Access Token e ID Token: 30 min. Recuperación de contraseña por correo verificado.\n- App Client M2M (client credentials) para llamadas entre servicios.\n\nLos permisos de cada rol se guardan en RDS (GC-1) y se administran con `/roles`.\n"
   },
   "servers": [
     {
@@ -33,7 +33,7 @@
         ],
         "operationId": "obtenerSesion",
         "summary": "Rol, permisos y pantalla de inicio del usuario autenticado",
-        "description": "Agregado (no está en el PDF). Valida el Access Token y traduce `cognito:groups`\na rol, permisos y ruta de inicio. El frontend lo llama justo después de `signIn()`.\n",
+        "description": "Valida el Access Token y traduce `cognito:groups`\na rol, permisos y ruta de inicio. El frontend lo llama justo después de `signIn()`.\n",
         "x-roles": [
           "Alumno",
           "Docente",

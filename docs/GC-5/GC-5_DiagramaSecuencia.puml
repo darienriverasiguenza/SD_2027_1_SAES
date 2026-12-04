@@ -231,7 +231,7 @@ MOV --> API: lista de BitacoraMovimiento
 API --> UI: 200 (lista de BitacoraMovimiento)
 UI --> ADM: Mostrar bitácora
 
-== 9. Consultar y actualizar una inscripción · GET / PUT /api/v1/inscripciones/{id} ==
+== 9. Consultar una inscripción · GET /api/v1/inscripciones/{id} ==
 Alumno -> UI: Abrir una inscripción
 UI -> API: GET /api/v1/inscripciones/{id}
 API -> INS: obtenerInscripcion(id)
@@ -242,26 +242,10 @@ else No existe o no es del alumno
     API --> UI: 404
 end
 
-opt Cambiar de grupo
-    Alumno -> UI: Elegir otro grupo
-    UI -> API: PUT /api/v1/inscripciones/{id} (idGrupo)
-    API -> INS: actualizarInscripcion(id, idGrupo)
-    INS -> VAL: validar(boleta, periodo, INSCRIPCION, [idGrupo])
-    alt valido = true
-        INS -> G4: PATCH /api/v1/grupos/{idGrupo}/cupo (descontar 1)
-        alt Cupo disponible
-            G4 --> INS: 200
-            INS -> G4: PATCH /api/v1/grupos/{idGrupoAnterior}/cupo (devolver 1)
-            INS -> BD: actualizar Inscripcion (grupo nuevo)
-            API --> UI: 200 (Inscripcion)
-        else Sin cupo
-            G4 --> INS: 409
-            API --> UI: 409 (SIN_CUPO)
-        end
-    else valido = false
-        API --> UI: 409 (ResultadoValidacion)
-    end
-end
+note over API
+  Para cambiar de grupo después de inscribirse se usa un
+  movimiento CAMBIO (sección 6), que queda en la bitácora.
+end note
 
 == 10. Consultar un movimiento · GET /api/v1/movimientos-academicos/{id} ==
 ADM -> UI: Abrir un movimiento
