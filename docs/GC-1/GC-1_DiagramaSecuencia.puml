@@ -3,132 +3,129 @@
 
 title GC-1: Identidad y acceso\n<size:11>Diagrama de secuencia · SAES · contrato /api/v1</size>
 
-actor "Usuario\n(Alumno / Docente / Administrador)" as U
-participant "Aplicación Web\n(SPA + Amplify Auth)" as FE
+actor "Alumno · Docente ·\nAdministrador" as USR
+actor "Administrador" as ADM
+participant "Portal web\n(SPA + Amplify)" as WEB
 participant "Amazon Cognito\n(User Pool)" as COG
-participant "Backend (API)" as BE
-database "Base de datos\n(Amazon RDS)" as DB
+participant "Amazon API Gateway\n(authorizer Cognito)" as API
+participant "SesionService\n<size:9>Lambda GC-1</size>" as SES
+participant "RolesService\n<size:9>Lambda GC-1</size>" as ROL
+participant "Servicio del GC\ndueño de la ruta" as SVC
+database "Amazon RDS\n(esquema gc1)" as DB
+
+!include ../leyenda-secuencia.iuml
 
 note over COG
-  Configuración MVP (GC-01):
-  username = número de cuenta, sin auto-registro, sin IdP externos
+  Configuración del User Pool:
+  username = boleta / número de empleado, sin auto-registro
   Grupos: Alumno, Docente, Administrador
-  App Client público (sin secret): SRP + Refresh Token
-  Access Token / ID Token = 30 min
-  Recuperación de contraseña por correo verificado
-  Login, logout y recuperación (PDF: /api/auth/login, /logout,
-  /recuperacion) se resuelven con Cognito directo, sin ruta propia
+  App Client público (SRP) · App Client M2M (servicios)
+  Access Token e ID Token: 30 min
+  Login, logout y recuperación se hacen contra Cognito:
+  el SAES no tiene rutas propias para eso
 end note
 
-group #F0F4F8 Fase 1: Autenticación (Amplify + SRP, sin Hosted UI)
-    U -> FE : Ingresa número de cuenta y contraseña
-    FE -> FE : Valida campos requeridos
-    FE -> COG : signIn() → InitiateAuth\n(USER_SRP_AUTH, SRP_A; la contraseña no viaja)
-    COG --> FE : Challenge PASSWORD_VERIFIER\n(SRP_B, SALT, SECRET_BLOCK)
-    FE -> COG : RespondToAuthChallenge (prueba SRP)
-    alt Credenciales válidas y estado CONFIRMED
-        COG --> FE : ID Token + Access Token (30 min) + Refresh Token
-        FE -> FE : Amplify guarda la sesión
-    else Primer ingreso (FORCE_CHANGE_PASSWORD)
-        COG --> FE : Challenge NEW_PASSWORD_REQUIRED
-        FE --> U : Solicita definir una nueva contraseña
-        U -> FE : Captura la nueva contraseña
-        FE -> COG : confirmSignIn() → RespondToAuthChallenge
-        COG --> FE : ID Token + Access Token (30 min) + Refresh Token
-    else Credenciales inválidas o bloqueo temporal
-        COG --> FE : 400 NotAuthorizedException (mensaje genérico)
-        FE --> U : "Número de cuenta o contraseña incorrectos"
+== 1. Iniciar sesión · Cognito directo (Amplify) ==
+
+USR -> WEB : Capturar número de cuenta y contraseña
+WEB -> COG : signIn() → InitiateAuth\n(USER_SRP_AUTH; la contraseña no viaja)
+COG --> WEB : Desafío PASSWORD_VERIFIER
+WEB -> COG : RespondToAuthChallenge (prueba SRP)
+alt Credenciales válidas
+    COG --> WEB : ID Token + Access Token (30 min) + Refresh Token
+else Primer ingreso (contraseña temporal)
+    COG --> WEB : Desafío NEW_PASSWORD_REQUIRED
+    USR -> WEB : Capturar contraseña nueva
+    WEB -> COG : confirmSignIn() → RespondToAuthChallenge
+    COG --> WEB : ID Token + Access Token (30 min) + Refresh Token
+else Credenciales inválidas o bloqueo temporal
+    COG --> WEB : 400 NotAuthorizedException
+end
+WEB --> USR : Continuar o mostrar «Número de cuenta o contraseña incorrectos»
+
+== 2. Obtener la sesión · GET /api/v1/auth/me ==
+
+WEB -> API : GET /api/v1/auth/me
+API -> COG : Validar firma del token (JWKS en caché)
+API -> SES : obtenerSesion()
+SES -> DB : Consultar permisos del rol (cognito:groups)
+DB --> SES : permisos[]
+SES --> WEB : 200 Sesion {rol, rutaInicio, permisos[]}
+WEB --> USR : Navegar a /alumno, /docente o /admin
+
+== 3. Autorización en cada petición · /api/v1/** ==
+
+USR -> WEB : Usar una función de su pantalla
+WEB -> API : Petición a /api/v1/** con Bearer <Access Token>
+alt Token ausente, vencido o inválido
+    API --> WEB : 401
+    WEB --> USR : Regresar al inicio de sesión
+else Token válido
+    API -> SVC : Invocar el método de la ruta
+    SVC -> SVC : Comparar cognito:groups con x-roles de la operación\n(rol Alumno: la boleta debe ser la del token)
+    alt Rol permitido
+        SVC --> WEB : 2xx con el DTO de la operación
+    else Rol no permitido
+        SVC --> WEB : 403 SIN_PERMISO
     end
 end
 
-group #EBF8F2 Fase 2: Redirección a la pantalla del rol
-    FE -> BE : GET /api/v1/auth/me\nAuthorization: Bearer <Access Token>
-    opt La llave (kid) no está en caché
-        BE -> COG : GET /.well-known/jwks.json
-        COG --> BE : Llaves públicas (JWKS)
-    end
-    BE -> BE : Valida firma RS256, exp, iss (User Pool),\ntoken_use = access y client_id
-    BE -> DB : Consultar permisos del rol (cognito:groups)
-    DB --> BE : permisos[]
-    BE --> FE : 200 OK {rol, rutaInicio, permisos[]}
-    FE --> U : Navega a la pantalla del rol\n(/alumno, /docente o /admin)
+== 4. Renovar la sesión · Cognito (REFRESH_TOKEN_AUTH) ==
+
+WEB -> WEB : fetchAuthSession() detecta Access Token vencido
+WEB -> COG : InitiateAuth (REFRESH_TOKEN_AUTH)
+alt Refresh Token vigente
+    COG --> WEB : Access Token e ID Token nuevos (30 min)
+    WEB -> API : Reintentar la petición
+else Refresh Token vencido o revocado
+    COG --> WEB : 400 NotAuthorizedException
+    WEB --> USR : «Tu sesión expiró» → inicio de sesión
 end
 
-group #FFF8E6 Fase 3: Autorización por rol en cada request
-    U -> FE : Usa una función de su pantalla
-    FE -> BE : Request a un recurso de /api/v1/** (ej. /alumnos, /docentes,\n/inscripciones)  Authorization: Bearer <Access Token>
-    BE -> BE : Valida JWT (firma, exp, iss, token_use, client_id)
-    BE -> BE : Compara cognito:groups con los grupos permitidos\npara esa operación (método + ruta), y para el grupo Alumno\nverifica que la {boleta} de la ruta sea la del token (username)
-    alt El rol está permitido
-        BE --> FE : 200 OK
-        FE --> U : Muestra la información
-    else El rol no está permitido (ej. Alumno llama a PATCH /alumnos/{boleta}/situacion)
-        BE --> FE : 403 Forbidden
-        FE --> U : Mensaje de permisos insuficientes\ny regreso a su pantalla de inicio
-    end
-end
+== 5. Recuperar contraseña · Cognito (ForgotPassword) ==
 
-group #F3F0FF Fase 4: Sesión (vigencia de 30 minutos y renovación)
-    FE -> FE : fetchAuthSession() detecta Access Token vencido
-    FE -> COG : InitiateAuth (REFRESH_TOKEN_AUTH)
-    alt Refresh Token vigente
-        COG --> FE : Nuevo Access Token / ID Token (30 min)
-        FE -> BE : Reintenta la request con el token nuevo
-        BE --> FE : 200 OK
-    else Refresh Token expirado o revocado
-        COG --> FE : 400 NotAuthorizedException
-        FE -> FE : Limpia la sesión local
-        FE --> U : Redirige al login ("Tu sesión expiró")
-    end
-    opt Un token vencido o inválido llega al Backend
-        FE -> BE : Request con token vencido o manipulado
-        BE --> FE : 401 Unauthorized
-        FE --> U : Redirige al login
-    end
+USR -> WEB : «Olvidé mi contraseña» + número de cuenta
+WEB -> COG : resetPassword() → ForgotPassword
+COG --> USR : Código de verificación al correo registrado
+USR -> WEB : Capturar código y contraseña nueva
+WEB -> COG : confirmResetPassword() → ConfirmForgotPassword
+alt Código válido y contraseña conforme a la política
+    COG --> WEB : 200
+else Código inválido o vencido, política incumplida o demasiados intentos
+    COG --> WEB : 400 CodeMismatch / ExpiredCode / InvalidPassword / LimitExceeded
 end
+WEB --> USR : Ir al inicio de sesión o mostrar el error
 
-group #FDF2E9 Fase 5: Recuperación de contraseña
-    U -> FE : Selecciona "Olvidé mi contraseña" e ingresa su número de cuenta
-    FE -> COG : resetPassword() → ForgotPassword(username)
-    COG --> U : Envía código de verificación al correo registrado
-    COG --> FE : CodeDeliveryDetails (destino enmascarado)
-    FE --> U : Pide el código y la nueva contraseña
-    U -> FE : Captura código y nueva contraseña
-    FE -> COG : confirmResetPassword() → ConfirmForgotPassword
-    alt Código válido y contraseña cumple la política
-        COG --> FE : 200 OK
-        FE --> U : Redirige al login
-    else Código inválido o expirado, política incumplida o demasiados intentos
-        COG --> FE : 400 CodeMismatchException / ExpiredCodeException /\nInvalidPasswordException / LimitExceededException
-        FE --> U : Muestra el error y permite reintentar
-    end
-end
+== 6. Cerrar sesión · Cognito (GlobalSignOut) ==
 
-group #F5F5F5 Fase 6: Cierre de sesión
-    U -> FE : Cierra sesión
-    FE -> COG : signOut({ global: true }) → GlobalSignOut
-    COG --> FE : 200 OK (Refresh Tokens invalidados)
-    FE -> FE : Elimina la sesión local
-    FE --> U : Redirige al login
-end
+USR -> WEB : Cerrar sesión
+WEB -> COG : signOut({ global: true }) → GlobalSignOut
+COG --> WEB : 200 (Refresh Tokens invalidados)
+WEB --> USR : Ir al inicio de sesión
 
-group #EEF6FF Fase 7: Roles y permisos (Administrador)
-    U -> FE : Abre «Roles y permisos»
-    FE -> BE : GET /api/v1/roles
-    BE -> DB : Consultar roles y permisos
-    DB --> BE : roles[]
-    BE --> FE : 200 OK [{id, descripcion, permisos[]}]
-    U -> FE : Modifica los permisos de un rol
-    FE -> BE : PUT /api/v1/roles/{id}/permisos\n{permisos[]}
-    alt Rol existe y permisos válidos
-        BE -> DB : Reemplazar permisos del rol
-        BE --> FE : 200 OK {id, permisos[]}
-    else Permiso desconocido o datos inválidos
-        BE --> FE : 400 PERMISO_DESCONOCIDO
-    else Rol no existe
-        BE --> FE : 404 ROL_NO_ENCONTRADO
-    else El usuario no es Administrador
-        BE --> FE : 403 SIN_PERMISO
-    end
+== 7. Consultar roles · GET /api/v1/roles ==
+
+ADM -> WEB : Abrir «Roles y permisos»
+WEB -> API : GET /api/v1/roles
+API -> ROL : consultarRoles()
+ROL -> DB : Consultar roles y permisos
+DB --> ROL : roles
+ROL --> WEB : 200 List<RolPermisos> [{id, descripcion, permisos[]}]
+WEB --> ADM : Mostrar roles y permisos
+
+== 8. Actualizar permisos · PUT /api/v1/roles/{id}/permisos ==
+
+ADM -> WEB : Modificar los permisos de un rol
+WEB -> API : PUT /api/v1/roles/{id}/permisos\n{permisos[]}
+API -> ROL : actualizarPermisos(id, cuerpo)
+ROL -> DB : Buscar el rol
+alt El rol no existe
+    ROL --> WEB : 404 ROL_NO_ENCONTRADO
+else Permiso desconocido o datos inválidos
+    ROL --> WEB : 400 PERMISO_DESCONOCIDO
+else Datos válidos
+    ROL -> DB : Reemplazar los permisos del rol
+    ROL --> WEB : 200 RolPermisos {id, permisos[]}
 end
+WEB --> ADM : Mostrar el resultado
 @enduml

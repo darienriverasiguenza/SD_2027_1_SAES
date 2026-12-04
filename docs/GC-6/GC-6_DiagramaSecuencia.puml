@@ -3,175 +3,190 @@
 
 title GC-6: Evaluación y calificaciones\n<size:11>Diagrama de secuencia · SAES · contrato /api/v1</size>
 
-actor "Profesor" as Prof
-actor "Gestion Escolar" as Gestion
-actor "Alumno" as Alum
-
-participant "Sistema de Gestion Escolar" as SGE
-participant "Modulo de Evaluaciones" as ModEval
-participant "Modulo de Calificaciones" as ModCal
-participant "Modulo de Consolidacion" as ModCon
-participant "GC-1 Identidad y acceso\n(Amazon Cognito)" as COG
+actor "Docente" as DOC
+actor "Administrador" as ADM
+actor "Alumno" as ALU
+participant "Portal web\n(SPA)" as WEB
+participant "GC-2 Alumnos\n(ExpedienteService)" as G2
+participant "Amazon API Gateway\n(authorizer Cognito)" as API
+participant "EvaluacionesService\n<size:9>Lambda GC-6</size>" as EVA
+participant "CalificacionesService\n<size:9>Lambda GC-6</size>" as CAL
+participant "ResultadosService\n<size:9>Lambda GC-6</size>" as RES
 participant "GC-5\nInscripciones" as G5
-database "Base de Datos" as DB
+database "Amazon RDS\n(esquema gc6)" as DB
 
-== Captura de evaluaciones ==
+!include ../leyenda-secuencia.iuml
 
-Prof -> SGE : Iniciar sesion
-SGE -> COG : signIn() (SRP, flujo de GC-1)
-COG --> SGE : Tokens con cognito:groups = Docente
+== 1. Registrar evaluación · POST /api/v1/evaluaciones ==
 
-alt Credenciales validas
-    SGE --> Prof : Acceso al sistema
-    opt Registrar evaluación
-        Prof -> SGE : Capturar nombre y ponderación
-        SGE -> ModEval : POST /api/v1/evaluaciones\n{idGrupo, claveMateria, periodo, nombre, ponderacion}
-        ModEval -> DB : Guardar evaluación (acta ABIERTA)
-        DB --> ModEval : {idEvaluacion}
-        ModEval --> SGE : 201 Created
+DOC -> WEB : Capturar nombre y ponderación
+WEB -> API : POST /api/v1/evaluaciones\n{idGrupo, claveMateria, periodo, nombre, ponderacion}
+API -> EVA : registrarEvaluacion(cuerpo: EvaluacionNueva)
+EVA -> DB : Sumar las ponderaciones del grupo
+alt Datos inválidos
+    EVA --> WEB : 400 DATOS_INVALIDOS
+else La suma pasaría de 100
+    EVA --> WEB : 400 PONDERACION_EXCEDIDA
+else Válida
+    EVA -> DB : Guardar evaluación (acta ABIERTA)
+    EVA --> WEB : 201 Evaluacion
+end
+WEB --> DOC : Mostrar el resultado
+
+== 2. Consultar evaluaciones · GET /api/v1/evaluaciones ==
+
+DOC -> WEB : Elegir grupo y periodo
+WEB -> API : GET /api/v1/evaluaciones?idGrupo&periodo
+API -> EVA : consultarEvaluaciones(idGrupo, periodo)
+EVA -> DB : Consultar evaluaciones del grupo
+EVA --> WEB : 200 List<Evaluacion> [{idEvaluacion, nombre, ponderacion, estadoActa}]
+WEB --> DOC : Mostrar evaluaciones
+
+== 3. Lista de captura · GET /api/v1/evaluaciones/{idEvaluacion}/calificaciones ==
+
+DOC -> WEB : Seleccionar una evaluación
+WEB -> API : GET /api/v1/evaluaciones/{idEvaluacion}/calificaciones
+API -> CAL : consultarListaCaptura(idEvaluacion)
+CAL -> DB : Consultar la evaluación
+alt No existe
+    CAL --> WEB : 404 EVALUACION_NO_ENCONTRADA
+else Existe
+    CAL -> G5 : GET /api/v1/inscripciones?idGrupo&periodo (token M2M)
+    G5 --> CAL : 200 List<Inscripcion> [{boleta, nombreAlumno}]
+    CAL -> DB : Consultar calificaciones capturadas
+    CAL --> WEB : 200 List<CalificacionAlumno>\n(calificacion = null si aún no se captura)
+end
+WEB --> DOC : Mostrar la lista para captura
+
+== 4. Capturar o corregir · PUT /api/v1/evaluaciones/{idEvaluacion}/calificaciones/{boleta} ==
+
+loop Por cada alumno
+    DOC -> WEB : Capturar calificación (y motivo si corrige)
+    WEB -> API : PUT /api/v1/evaluaciones/{idEvaluacion}/calificaciones/{boleta}\n{calificacion, motivo?}
+    API -> CAL : asignarCalificacion(idEvaluacion, boleta, cuerpo)
+    CAL -> DB : Consultar acta, inscripción y calificación previa
+    alt Acta CERRADA
+        CAL --> WEB : 409 ACTA_CERRADA (usar solicitud de corrección)
+    else El alumno no está inscrito en el grupo
+        CAL --> WEB : 404 ALUMNO_NO_INSCRITO
+    else Calificación fuera de 0 a 10
+        CAL --> WEB : 400 CALIFICACION_INVALIDA
+    else Ya tenía calificación y falta el motivo
+        CAL --> WEB : 400 MOTIVO_REQUERIDO
+    else Sin calificación previa
+        CAL -> DB : Guardar calificación
+        CAL --> WEB : 201 CalificacionAlumno
+    else Con calificación previa (corrección)
+        CAL -> DB : Actualizar calificación y guardar motivo
+        CAL --> WEB : 200 CalificacionAlumno
     end
-    Prof -> SGE : Seleccionar grupo, materia y periodo
-    SGE -> ModEval : GET /api/v1/evaluaciones\n?idGrupo&periodo
-    ModEval -> DB : Consultar evaluaciones configuradas
-    DB --> ModEval : Evaluaciones registradas
-    ModEval --> SGE : Mostrar evaluaciones
-    SGE --> Prof : Mostrar lista de evaluaciones
-
-    Prof -> SGE : Seleccionar evaluacion
-    SGE -> ModEval : GET /api/v1/evaluaciones/{idEvaluacion}/calificaciones
-    ModEval -> G5 : GET /api/v1/inscripciones?idGrupo&periodo\n(token de servicio)
-    G5 --> ModEval : 200 [{boleta, nombreAlumno, ...}]
-    ModEval -> DB : Consultar calificaciones de la evaluación
-    DB --> ModEval : Calificaciones capturadas (o ninguna)
-    ModEval --> SGE : Mostrar alumnos
-    SGE --> Prof : Mostrar lista para captura
-
-    loop Por cada alumno
-        Prof -> SGE : Capturar calificacion
-        SGE -> ModCal : PUT /api/v1/evaluaciones/{idEvaluacion}/calificaciones/{boleta}\n{calificacion}
-
-        alt Calificacion valida
-            ModCal -> DB : Guardar calificacion
-            DB --> ModCal : Registro guardado
-            ModCal --> SGE : Confirmar registro
-            SGE --> Prof : Calificacion registrada
-        else Calificacion incorrecta
-            ModCal --> SGE : Notificar error
-            SGE --> Prof : Solicitar correccion
-        end
-    end
-
-    opt Cerrar acta
-        Prof -> SGE : Cerrar acta de la evaluación
-        SGE -> ModEval : PATCH /api/v1/evaluaciones/{idEvaluacion}/acta\n{estado: CERRADA}
-        ModEval -> DB : Verificar que todos los inscritos tengan calificación
-        alt Todos calificados
-            ModEval -> DB : Actualizar estadoActa = CERRADA
-            ModEval --> SGE : 200 OK
-            SGE --> Prof : Acta cerrada
-        else Faltan calificaciones
-            ModEval --> SGE : 409 CALIFICACIONES_PENDIENTES
-            SGE --> Prof : Mostrar alumnos sin calificación
-        end
-    end
-
-    == Correccion de calificaciones registradas ==
-
-    Prof -> SGE : Solicitar correccion de calificacion
-    SGE -> ModCal : GET /api/v1/evaluaciones/{idEvaluacion}/calificaciones
-    ModCal -> DB : Buscar calificacion del alumno
-    DB --> ModCal : Devolver calificacion actual
-    ModCal --> SGE : Mostrar calificacion registrada
-    SGE --> Prof : Mostrar calificacion actual
-
-    Prof -> SGE : Enviar nueva calificacion y motivo
-    SGE -> ModCal : PUT /api/v1/evaluaciones/{idEvaluacion}/calificaciones/{boleta}\n{calificacion, motivo}
-    ModCal -> DB : Consultar estado del acta
-    DB --> ModCal : Devolver estado del acta
-
-    alt Acta abierta
-        ModCal -> ModCal : Validar nueva calificacion
-
-        alt Calificacion valida
-            ModCal -> DB : Actualizar calificacion registrada
-            DB --> ModCal : Confirmar actualizacion
-            ModCal --> SGE : Correccion realizada
-            SGE --> Prof : Mostrar confirmacion de correccion
-        else Calificacion incorrecta
-            ModCal --> SGE : Notificar error de validacion
-            SGE --> Prof : Solicitar nueva correccion
-        end
-
-    else Acta cerrada
-        ModCal --> SGE : 409 ACTA_CERRADA
-        SGE --> Prof : Solicitar autorizacion de Gestion Escolar
-
-        Prof -> SGE : POST /api/v1/solicitudes-correccion\n{idEvaluacion, boleta, calificacionNueva, motivo}
-        SGE --> Gestion : Solicitar autorizacion para modificar acta
-        Gestion -> SGE : PATCH /api/v1/solicitudes-correccion/{id}\n{decision, observaciones}
-
-        alt Correccion autorizada
-            SGE -> ModCal : Aplicar corrección autorizada\n(misma transacción del PATCH)
-            ModCal -> DB : Actualizar calificacion
-            DB --> ModCal : Confirmar actualizacion
-            ModCal --> SGE : Correccion realizada
-            SGE --> Prof : Mostrar confirmacion
-        else Correccion rechazada
-            SGE --> Prof : Notificar rechazo de solicitud
-        end
-    end
-
-else Credenciales invalidas
-    SGE --> Prof : Denegar acceso
+    WEB --> DOC : Marcar registrada o mostrar el error
 end
 
-== Consolidacion academica ==
+== 5. Cerrar acta · PATCH /api/v1/evaluaciones/{idEvaluacion}/acta ==
 
-Gestion -> SGE : Iniciar sesion
-SGE -> COG : signIn() (SRP, flujo de GC-1)
-COG --> SGE : Tokens con cognito:groups = Administrador
-
-alt Credenciales validas
-    SGE --> Gestion : Acceso al sistema
-    Gestion -> SGE : Solicitar consolidacion
-    SGE -> ModCon : POST /api/v1/consolidaciones\n{periodo, claveMateria}
-    ModCon -> DB : Consultar calificaciones y estado de actas
-    DB --> ModCon : Calificaciones y actas registradas
-
-    alt Actas cerradas
-        ModCon -> ModCon : Calcular promedio y resultado
-        ModCon -> DB : Guardar resultados consolidados
-        DB --> ModCon : Consolidacion guardada
-        ModCon --> SGE : Enviar resultados
-        SGE --> Gestion : Mostrar consolidacion academica
-
-        Gestion -> SGE : Publicar resultados
-        SGE -> DB : PATCH /api/v1/consolidaciones/{id}/publicacion\n(estado = PUBLICADA)
-        DB --> SGE : Publicacion confirmada
-        SGE --> Gestion : Resultados publicados
-    else Actas pendientes o abiertas
-        ModCon --> SGE : 409 ACTAS_ABIERTAS
-        SGE --> Gestion : Mostrar error de actas pendientes
-    end
-else Credenciales invalidas
-    SGE --> Gestion : Denegar acceso
+DOC -> WEB : Cerrar el acta
+WEB -> API : PATCH /api/v1/evaluaciones/{idEvaluacion}/acta\n{estado: CERRADA}
+API -> EVA : cerrarActa(idEvaluacion, cuerpo)
+EVA -> DB : Verificar que todos los inscritos tengan calificación
+alt No existe
+    EVA --> WEB : 404 EVALUACION_NO_ENCONTRADA
+else Ya estaba cerrada
+    EVA --> WEB : 409 ACTA_CERRADA
+else Faltan calificaciones
+    EVA --> WEB : 409 CALIFICACIONES_PENDIENTES (alumnos en campos)
+else Todos calificados
+    EVA -> DB : estadoActa = CERRADA
+    EVA --> WEB : 200 Evaluacion
 end
+WEB --> DOC : Mostrar el resultado
 
-== Consulta de resultados ==
+== 6. Corregir con acta cerrada · /api/v1/solicitudes-correccion ==
 
-Alum -> SGE : Iniciar sesion
-SGE -> COG : signIn() (SRP, flujo de GC-1)
-COG --> SGE : Tokens con cognito:groups = Alumno
-
-alt Credenciales validas
-    Alum -> SGE : Consultar calificaciones
-    SGE -> ModCal : GET /api/v1/alumnos/{boleta}/calificaciones\n(boleta del token; tambien la consume GC-2)
-    ModCal -> DB : Consultar resultados publicados
-    DB --> ModCal : Calificaciones y promedios
-    ModCal --> SGE : Enviar resultados
-    SGE --> Alum : Mostrar calificaciones y promedio
-else Credenciales invalidas
-    SGE --> Alum : Denegar acceso
+DOC -> WEB : Solicitar corrección con motivo
+WEB -> API : POST /api/v1/solicitudes-correccion\n{idEvaluacion, boleta, calificacionNueva, motivo}
+API -> CAL : solicitarCorreccion(cuerpo)
+CAL -> DB : Consultar acta, calificación y solicitudes abiertas
+alt El acta sigue abierta
+    CAL --> WEB : 409 ACTA_ABIERTA (corregir con el PUT)
+else Ya hay una solicitud pendiente
+    CAL --> WEB : 409 SOLICITUD_DUPLICADA
+else Válida
+    CAL -> DB : Guardar solicitud PENDIENTE
+    CAL --> WEB : 201 SolicitudCorreccion
 end
+WEB --> DOC : Mostrar la solicitud
 
+ADM -> WEB : Revisar solicitudes pendientes
+WEB -> API : GET /api/v1/solicitudes-correccion?estado=PENDIENTE
+API -> CAL : consultarSolicitudesCorreccion(estado)
+CAL --> WEB : 200 List<SolicitudCorreccion>
+ADM -> WEB : Autorizar o rechazar
+WEB -> API : PATCH /api/v1/solicitudes-correccion/{id}\n{decision, observaciones}
+API -> CAL : resolverCorreccion(id, cuerpo)
+CAL -> DB : Consultar la solicitud
+alt No existe
+    CAL --> WEB : 404 SOLICITUD_NO_ENCONTRADA
+else No está PENDIENTE
+    CAL --> WEB : 409 SOLICITUD_NO_PENDIENTE
+else decision = AUTORIZADA
+    CAL -> DB : Actualizar la calificación y la solicitud\n(una sola transacción)
+    CAL --> WEB : 200 SolicitudCorreccion {estado: AUTORIZADA}
+else decision = RECHAZADA
+    CAL -> DB : Solicitud → RECHAZADA
+    CAL --> WEB : 200 SolicitudCorreccion {estado: RECHAZADA}
+end
+WEB --> ADM : Mostrar la resolución
+
+== 7. Consolidar resultados · POST /api/v1/consolidaciones ==
+
+ADM -> WEB : Consolidar el periodo
+WEB -> API : POST /api/v1/consolidaciones\n{periodo, claveMateria?}
+API -> RES : consolidar(cuerpo)
+RES -> DB : Consultar estado de las actas del alcance
+alt Datos inválidos
+    RES --> WEB : 400 DATOS_INVALIDOS
+else Hay actas abiertas
+    RES --> WEB : 409 ACTAS_ABIERTAS (actas en campos)
+else Todas cerradas
+    RES -> RES : Calcular promedio ponderado y resultado por alumno
+    RES -> DB : Guardar consolidación (CONSOLIDADA)
+    RES --> WEB : 201 Consolidacion {id, estado}
+end
+WEB --> ADM : Mostrar la consolidación
+
+== 8. Publicar resultados · PATCH /api/v1/consolidaciones/{id}/publicacion ==
+
+ADM -> WEB : Publicar resultados
+WEB -> API : PATCH /api/v1/consolidaciones/{id}/publicacion
+API -> RES : publicarResultados(id)
+RES -> DB : Consultar la consolidación
+alt No existe
+    RES --> WEB : 404 CONSOLIDACION_NO_ENCONTRADA
+else Ya publicada
+    RES --> WEB : 409 YA_PUBLICADA
+else Consolidada
+    RES -> DB : estado = PUBLICADA
+    RES --> WEB : 200 Consolidacion {estado: PUBLICADA}
+end
+WEB --> ADM : Mostrar el resultado
+
+== 9. Consultar calificaciones · GET /api/v1/alumnos/{boleta}/calificaciones ==
+
+ALU -> WEB : Consultar mis calificaciones
+WEB -> API : GET /api/v1/alumnos/{boleta}/calificaciones?periodo
+API -> RES : consultarCalificaciones(boleta, periodo)
+RES -> DB : Consultar resultados publicados\n(rol Alumno: la boleta debe ser la del token)
+alt Alumno no encontrado o no es su boleta
+    RES --> WEB : 404 ALUMNO_NO_ENCONTRADO
+else Encontrado
+    RES --> WEB : 200 List<CalificacionMateria>\n([] si no hay publicadas)
+end
+WEB --> ALU : Mostrar calificaciones y promedio
+
+G2 -> API : GET /api/v1/alumnos/{boleta}/calificaciones (token M2M)
+API -> RES : consultarCalificaciones(boleta, periodo: null)
+RES -> DB : Consultar resultados publicados
+RES --> G2 : 200 List<CalificacionMateria> ([] si no hay publicadas)
+note right of G2 : GC-2 las integra\nal expediente
 @enduml

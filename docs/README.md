@@ -64,8 +64,24 @@ Si agregas una dependencia entre GC, actualiza `DEPENDENCIAS` en el script y el 
 | `GC-N_DiagramaSecuencia.png` | Imagen generada. |
 | `GC-N_DiagramaSecuencia.pdf` | PDF generado. |
 
-Todos los `.puml` empiezan con `!include ../estilo-secuencia.iuml`; no agregues `skinparam` propios.
+Todos los `.puml` empiezan con `!include ../estilo-secuencia.iuml` e incluyen
+`!include ../leyenda-secuencia.iuml` después de los participantes; no agregues `skinparam` propios.
 Título: `GC-N: Nombre del módulo`.
+
+### Plantilla común
+
+| Elemento | Regla |
+|---|---|
+| Actores | Solo los grupos de Cognito: `Alumno`, `Docente`, `Administrador` |
+| Participantes | `Portal web (SPA)` → `Amazon API Gateway (authorizer Cognito)` → **las clases de servicio del diagrama de clases** (`XService`, Lambda GC-N) → otros GC → `Amazon RDS (esquema gcN)` |
+| Portal → API Gateway | Método HTTP + ruta `/api/v1` del contrato + `{cuerpo}` |
+| API Gateway → servicio | El **método del diagrama de clases** (`operationId` del contrato), p. ej. `realizarInscripcion(cuerpo: SolicitudCarga)` |
+| Servicio → otro GC | Ruta del contrato del otro GC + `(token M2M)` |
+| Respuestas | Éxito: código HTTP + DTO (`201 Registro {folio, estado}`). Error: código HTTP + código de error (`409 SIN_CUPO`) |
+| Login | Solo en GC-1. Los demás lo dan por hecho (la leyenda indica 401/403) |
+| Secciones | `== N. Nombre · MÉTODO /api/v1/ruta ==`, una por operación o grupo de operaciones |
+
+Cada método del contrato de un GC aparece al menos una vez en su diagrama de secuencia.
 
 ## Convenciones (diagramas y contratos)
 

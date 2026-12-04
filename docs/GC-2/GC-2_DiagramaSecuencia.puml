@@ -3,308 +3,136 @@
 
 title GC-2: Gestión de alumnos\n<size:11>Diagrama de secuencia · SAES · contrato /api/v1</size>
 
-actor "Administrador\n(gestión escolar)" as GES
+actor "Administrador" as ADM
 actor "Alumno" as ALU
-participant "Portal web\n(S3 + CloudFront)" as WEB #DAE8FC
-participant "Amazon\nAPI Gateway" as API #DAE8FC
-participant "GC-1 Identidad y acceso\n(Amazon Cognito)" as GC1 #DAE8FC
-participant "AWS Lambda\nGC-2 Gestión de alumnos" as GC2 #F8CECC
-database "Base de datos\n(Amazon RDS)" as DB #D5E8D4
-participant "AWS Lambda\nGC-5 Inscripciones" as GC5 #DAE8FC
-participant "AWS Lambda\nGC-6 Evaluación" as GC6 #DAE8FC
+participant "Portal web\n(SPA)" as WEB
+participant "GC-5 Inscripciones\n(ElegibilidadService)" as G5
+participant "Amazon API Gateway\n(authorizer Cognito)" as API
+participant "AlumnosService\n<size:9>Lambda GC-2</size>" as ALS
+participant "ExpedienteService\n<size:9>Lambda GC-2</size>" as EXP
+participant "SituacionService\n<size:9>Lambda GC-2</size>" as SIT
+participant "GC-6 Evaluación\n(ResultadosService)" as G6
+database "Amazon RDS\n(esquema gc2)" as DB
 
-legend top right
-  <b>Cómo leer</b>
-  → Entrada: método, ruta y {campos JSON}
-  ⇠ Respuesta: código HTTP y {campos JSON}
-  Todo error regresa {codigo, mensaje, campos}
-  Las respuestas de las Lambdas regresan a través de API Gateway
-  «Validar token» regresa {usuarioId, rol, boleta}
-  Encabezados: Authorization: Bearer <token> y Content-Type: application/json
-  Rutas y códigos iguales al contrato de la API
-endlegend
+!include ../leyenda-secuencia.iuml
 
+== 1. Registrar alumno · POST /api/v1/alumnos ==
 
-== 1. Acceder al módulo · Cognito (Amplify signIn) + GET /api/v1/auth/me (GC-1) ==
-
-GES -> WEB : Capturar número de cuenta y contraseña
-activate WEB
-WEB -> GC1 : signIn() → InitiateAuth (USER_SRP_AUTH)\n<size:10>la contraseña no viaja; flujo definido por Cognito (ver GC-1)</size>
-activate GC1
-alt Credenciales incorrectas
-    GC1 --> WEB : 400 NotAuthorizedException
-    WEB --> GES : Mostrar «Número de cuenta o contraseña incorrectos»
-else Credenciales correctas
-    GC1 --> WEB : ID Token + Access Token (30 min) + Refresh Token
-    deactivate GC1
-    WEB -> API : GET /api/v1/auth/me\n<size:10>Authorization: Bearer <Access Token></size>
-    activate API
-    API --> WEB : 200 OK\n<size:10>{rol, rutaInicio}</size>
-    deactivate API
-    WEB --> GES : Mostrar el módulo de gestión de alumnos
-end
-deactivate WEB
-
-
-== 2. Registrar alumno · POST /api/v1/alumnos ==
-
-GES -> WEB : Capturar los datos del alumno
-activate WEB
-WEB -> API : POST /api/v1/alumnos\n<size:10>{nombre, primerApellido, segundoApellido, curp, fechaNacimiento, correo}</size>
-activate API
-API -> GC1 : Validar token y permiso
-API -> GC2 : Invocar «registrar alumno»
-activate GC2
-GC2 -> GC2 : Validar obligatorios, CURP,\nfecha de nacimiento y correo
+ADM -> WEB : Capturar los datos del alumno
+WEB -> API : POST /api/v1/alumnos\n{nombre, primerApellido, segundoApellido, curp, fechaNacimiento, correo}
+API -> ALS : registrarAlumno(cuerpo: AlumnoNuevo)
+ALS -> ALS : Validar obligatorios, CURP, fecha y correo
 alt Datos incompletos o inválidos
-    GC2 --> WEB : 400 Bad Request\n<size:10>{codigo: DATOS_INVALIDOS, mensaje, campos}</size>
-    WEB --> GES : Marcar los campos con error
+    ALS --> WEB : 400 DATOS_INVALIDOS
 else Datos válidos
-    GC2 -> DB : Buscar por curp y correo
-    activate DB
-    DB --> GC2 : 0 filas o coincidencia
+    ALS -> DB : Buscar por curp y correo
+    DB --> ALS : 0 filas o coincidencia
     alt CURP ya registrada
-        GC2 --> WEB : 409 Conflict\n<size:10>{codigo: ALUMNO_DUPLICADO, mensaje, campos}</size>
-        WEB --> GES : Mostrar «El alumno ya está registrado»
-    else Correo ya registrado con otra CURP
-        GC2 --> WEB : 409 Conflict\n<size:10>{codigo: CORREO_DUPLICADO, mensaje, campos}</size>
-        WEB --> GES : Mostrar «El correo ya está registrado»
+        ALS --> WEB : 409 ALUMNO_DUPLICADO
+    else Correo ya registrado
+        ALS --> WEB : 409 CORREO_DUPLICADO
     else Sin coincidencias
-        GC2 -> GC2 : Generar número de boleta
-        GC2 -> DB : Insertar alumno (Regular), crear expediente\ny primer registro del historial
-        DB --> GC2 : {id, boleta, fechaRegistro}
-        note right of DB
-          curp es UNIQUE: si dos registros llegan
-          a la vez, el segundo responde 409.
-        end note
-        GC2 --> WEB : 201 Created\n<size:10>{id, boleta, situacionActual, fechaRegistro}</size>
-        WEB --> GES : Mostrar confirmación y número de boleta
+        ALS -> ALS : Generar número de boleta
+        ALS -> DB : Insertar alumno (REGULAR), expediente\ny primer registro del historial
+        ALS --> WEB : 201 AlumnoRegistrado {id, boleta, situacionActual, fechaRegistro}
     end
 end
-deactivate DB
-deactivate GC2
-deactivate API
-deactivate WEB
+WEB --> ADM : Mostrar la boleta o los errores
 
+== 2. Buscar alumnos · GET /api/v1/alumnos ==
 
-== 3. Consultar alumnos · GET /api/v1/alumnos ==
+ADM -> WEB : Buscar por boleta, CURP o nombre
+WEB -> API : GET /api/v1/alumnos?criterio=
+API -> ALS : consultarAlumnos(criterio)
+ALS -> DB : Consultar por criterio
+DB --> ALS : 0 o más filas
+ALS --> WEB : 200 List<AlumnoResumen> ([] si no hay coincidencias)
+WEB --> ADM : Mostrar la lista
 
-GES -> WEB : Buscar por boleta, CURP o nombre
-activate WEB
-WEB -> API : GET /api/v1/alumnos?criterio=\n<size:10>criterio: boleta, CURP o nombre</size>
-activate API
-API -> GC1 : Validar token y permiso
-activate GC1
-alt Sin permiso
-    GC1 --> WEB : 403 Forbidden\n<size:10>{codigo: SIN_PERMISO, mensaje, campos}</size>
-    WEB --> GES : Mostrar «No tienes permiso»
-else Con permiso
-    API -> GC2 : Invocar «consultar alumnos»
-    activate GC2
-    GC2 -> DB : Consultar por criterio
-    activate DB
-    DB --> GC2 : 0 o más filas
-    GC2 --> WEB : 200 OK\n<size:10>[{id, boleta, nombre, primerApellido, segundoApellido, curp, situacionActual}]</size>\n<size:10>lista vacía [] si no hay coincidencias</size>
-    WEB --> GES : Mostrar la lista de alumnos
+== 3. Consultar alumno · GET /api/v1/alumnos/{boleta} ==
+
+alt El alumno consulta «Mi situación»
+    ALU -> WEB : Abrir «Mi situación»
+else El administrador consulta un alumno
+    ADM -> WEB : Seleccionar un alumno
 end
-deactivate DB
-deactivate GC2
-deactivate GC1
-deactivate API
-deactivate WEB
-
-
-== 4. Consultar alumno · GET /api/v1/alumnos/{boleta} ==
-
-GES -> WEB : Seleccionar un alumno
-activate WEB
-WEB -> API : GET /api/v1/alumnos/{boleta}\n<size:10>boleta del alumno en la ruta</size>
-activate API
-API -> GC1 : Validar token y permiso
-API -> GC2 : Invocar «consultar alumno»
-activate GC2
-GC2 -> DB : Consultar alumno e historial de situación
-activate DB
-DB --> GC2 : 0 filas o el alumno
-alt El alumno no existe
-    GC2 --> WEB : 404 Not Found\n<size:10>{codigo: ALUMNO_NO_ENCONTRADO, mensaje, campos}</size>
-    WEB --> GES : Mostrar «Alumno no encontrado»
-else El alumno existe
-    GC2 --> WEB : 200 OK\n<size:10>{id, boleta, nombre, primerApellido, segundoApellido, curp, fechaNacimiento,</size>\n<size:10>correo, telefono, domicilio{…}, situacionActual, fechaRegistro, historialSituacion[]}</size>
-    WEB --> GES : Mostrar la ficha con su situación e historial
-end
-deactivate DB
-deactivate GC2
-deactivate API
-deactivate WEB
-
-
-== 5 y 6. Actualizar alumno (alumno o administrador) · PUT /api/v1/alumnos/{boleta} ==
-
-alt 5. El alumno actualiza sus datos de contacto
-    ALU -> WEB : Modificar correo, teléfono o domicilio
-    WEB -> API : PUT /api/v1/alumnos/{boleta}\n<size:10>{correo, telefono, domicilio{calle, numeroExterior, numeroInterior,</size>\n<size:10>colonia, codigoPostal, municipioAlcaldia, entidad}}</size>
-else 6. El administrador actualiza datos y expediente
-    GES -> WEB : Modificar los datos del alumno y su expediente
-    WEB -> API : PUT /api/v1/alumnos/{boleta}\n<size:10>{nombre, primerApellido, segundoApellido, curp, fechaNacimiento, correo, telefono,</size>\n<size:10>domicilio{…}, expediente{documentos[{documentoId, tipoDocumento}]}}</size>
-end
-API -> GC1 : Validar token y permiso
-API -> GC2 : Invocar «actualizar alumno»
-activate GC2
-GC2 -> DB : Buscar alumno por boleta\n(rol alumno: la boleta debe ser la del token)
-activate DB
-DB --> GC2 : 0 filas o datos actuales
-alt No existe, o el alumno no es el dueño del perfil
-    GC2 --> WEB : 404 Not Found\n<size:10>{codigo: ALUMNO_NO_ENCONTRADO, mensaje, campos}</size>
-else Campo protegido, formato inválido, correo de otro alumno o documentoId inexistente
-    GC2 --> WEB : 400 Bad Request\n<size:10>{codigo: DATOS_INVALIDOS, mensaje, campos}</size>
-else Datos válidos
-    GC2 -> DB : Actualizar solo los campos permitidos al rol
-    DB --> GC2 : 1 fila actualizada
-    GC2 --> WEB : 200 OK\n<size:10>alumno: {id, boleta, correo, telefono, domicilio{…}}</size>\n<size:10>administrador: {id, boleta, nombre, …, situacionActual, expediente{documentos[]}}</size>
-end
-note right of DB
-  El alumno solo cambia correo, telefono y domicilio.
-  El PUT solo relaciona documentos ya subidos:
-  el contrato aún no tiene ruta para subir a S3.
-end note
-note over WEB
-  Muestra el resultado a quien hizo el cambio:
-  datos actualizados (200), campos con error (400)
-  o «Alumno no encontrado» (404).
-end note
-deactivate DB
-deactivate GC2
-
-
-== 7. Consultar expediente · GET /api/v1/alumnos/{boleta}/expediente ==
-
-GES -> WEB : Abrir el expediente del alumno
-activate WEB
-WEB -> API : GET /api/v1/alumnos/{boleta}/expediente\n<size:10>boleta del alumno en la ruta</size>
-activate API
-API -> GC1 : Validar token y permiso
-activate GC1
-alt Sin permiso
-    GC1 --> WEB : 403 Forbidden\n<size:10>{codigo: SIN_PERMISO, mensaje, campos}</size>
-    WEB --> GES : Mostrar «No tienes permiso»
-else Con permiso
-    API -> GC2 : Invocar «consultar expediente»
-    activate GC2
-    GC2 -> DB : Consultar alumno y documentos
-    activate DB
-    DB --> GC2 : 0 filas o el alumno con sus documentos
-    alt El alumno no existe
-        GC2 --> WEB : 404 Not Found\n<size:10>{codigo: ALUMNO_NO_ENCONTRADO, mensaje, campos}</size>
-        WEB --> GES : Mostrar «Alumno no encontrado»
-    else El alumno existe
-        GC2 -> GC6 : GET /api/v1/alumnos/{boleta}/calificaciones
-        activate GC6
-        alt GC-6 no tiene calificaciones del alumno
-            GC6 --> GC2 : 404 Not Found → calificaciones: []
-        else Calificaciones encontradas
-            GC6 --> GC2 : 200 OK\n<size:10>[calificaciones según el esquema de GC-6]</size>
-        end
-        GC2 -> GC2 : Integrar calificaciones y calcular\ndocumentos faltantes y expediente completo
-        GC2 --> WEB : 200 OK\n<size:10>{id, boleta, situacionActual, documentos[], documentosFaltantes[],</size>\n<size:10>expedienteCompleto, calificaciones[]}</size>
-        WEB --> GES : Mostrar documentos, faltantes y calificaciones
-    end
-end
-deactivate GC6
-deactivate DB
-deactivate GC2
-deactivate GC1
-deactivate API
-deactivate WEB
-
-
-== 8. Actualizar situación administrativa · PATCH /api/v1/alumnos/{boleta}/situacion ==
-
-GES -> WEB : Elegir la nueva situación\ny capturar el motivo
-activate WEB
-WEB -> API : PATCH /api/v1/alumnos/{boleta}/situacion\n<size:10>{situacionNueva, motivo}</size>
-activate API
-API -> GC1 : Validar token y permiso
-note right of GC1
-  Solo el administrador cambia la situación.
-  Otro rol recibe 403 SIN_PERMISO.
-end note
-API -> GC2 : Invocar «actualizar situación»
-activate GC2
-GC2 -> DB : Consultar alumno y situación actual
-activate DB
-DB --> GC2 : 0 filas o {situacionActual}
-alt El alumno no existe
-    GC2 --> WEB : 404 Not Found\n<size:10>{codigo: ALUMNO_NO_ENCONTRADO, mensaje, campos}</size>
-    WEB --> GES : Mostrar «Alumno no encontrado»
-else Falta el motivo o la situación no existe
-    GC2 --> WEB : 400 Bad Request\n<size:10>{codigo: DATOS_INVALIDOS, mensaje, campos}</size>
-    WEB --> GES : Marcar los campos con error
-else Cambio no permitido (p. ej. baja definitiva)
-    GC2 --> WEB : 400 Bad Request\n<size:10>{codigo: CAMBIO_NO_PERMITIDO, mensaje, campos}</size>
-    WEB --> GES : Mostrar «Cambio no permitido»
-else Cambio válido
-    GC2 -> DB : Actualizar situación y agregar al historial\n(una sola transacción)
-    DB --> GC2 : Situación e historial guardados
-    GC2 --> WEB : 200 OK\n<size:10>{id, boleta, situacionAnterior, situacionActual, motivo,</size>\n<size:10>fechaCambio, cambiadoPor, historial[]}</size>
-    WEB --> GES : Mostrar la nueva situación y el historial
-end
-deactivate DB
-deactivate GC2
-deactivate API
-deactivate WEB
-
-
-== 9. Consultar alumno desde GC-5 antes de inscribirlo · GET /api/v1/alumnos/{boleta} ==
-
-GC5 -> API : GET /api/v1/alumnos/{boleta}\n<size:10>boleta del alumno en la ruta · token de servicio</size>
-activate GC5
-activate API
-API -> GC1 : Validar token de servicio
-API -> GC2 : Invocar «consultar alumno»
-activate GC2
-GC2 -> DB : Consultar alumno
-activate DB
-DB --> GC2 : 0 filas o el alumno
-alt El alumno no existe
-    GC2 --> GC5 : 404 Not Found\n<size:10>{codigo: ALUMNO_NO_ENCONTRADO, mensaje, campos}</size>
-    GC5 -> GC5 : No inscribir al alumno
-else El alumno existe
-    GC2 --> GC5 : 200 OK\n<size:10>{id, boleta, nombre, primerApellido, segundoApellido, curp, …, situacionActual}</size>
-    GC5 -> GC5 : Decidir con situacionActual\nsi puede inscribirse
-end
-deactivate DB
-deactivate GC2
-deactivate API
-deactivate GC5
-
-
-== 10. Consultar su situación (alumno) · GET /api/v1/alumnos/{boleta} ==
-
-ALU -> WEB : Abrir «Mi situación»
-activate WEB
-WEB -> API : GET /api/v1/alumnos/{boleta}\n<size:10>boleta del propio alumno en la ruta</size>
-activate API
-API -> GC1 : Validar token y permiso
-API -> GC2 : Invocar «consultar alumno»
-activate GC2
-GC2 -> DB : Buscar alumno por boleta\n(debe ser la boleta del token)
-activate DB
-DB --> GC2 : 0 filas o el alumno con su historial
+WEB -> API : GET /api/v1/alumnos/{boleta}
+API -> ALS : consultarAlumno(boleta)
+ALS -> DB : Consultar alumno e historial\n(rol Alumno: la boleta debe ser la del token)
 alt No existe o no es su propio perfil
-    GC2 --> WEB : 404 Not Found\n<size:10>{codigo: ALUMNO_NO_ENCONTRADO, mensaje, campos}</size>
-    WEB --> ALU : Mostrar «Alumno no encontrado»
-else Es su propio perfil
-    GC2 --> WEB : 200 OK\n<size:10>{id, boleta, nombre, primerApellido, segundoApellido, …, situacionActual, historialSituacion[]}</size>
-    WEB --> ALU : Mostrar su situación administrativa\ny su historial
+    ALS --> WEB : 404 ALUMNO_NO_ENCONTRADO
+else Existe
+    ALS --> WEB : 200 Alumno {boleta, nombre, ..., situacionActual, historialSituacion[]}
 end
-note right of DB
-  Kardex y materias reprobadas, no cursadas
-  o desfasadas se consultan en GC-7.
-end note
-deactivate DB
-deactivate GC2
-deactivate API
-deactivate WEB
+note over WEB : Muestra la ficha o el error\na quien consultó
 
+== 4. Actualizar alumno · PUT /api/v1/alumnos/{boleta} ==
+
+alt El alumno actualiza su contacto
+    ALU -> WEB : Modificar correo, teléfono o domicilio
+    WEB -> API : PUT /api/v1/alumnos/{boleta}\nContactoAlumno {correo, telefono, domicilio}
+else El administrador actualiza datos y expediente
+    ADM -> WEB : Modificar datos y documentos
+    WEB -> API : PUT /api/v1/alumnos/{boleta}\nAlumnoEdicion {nombre, ..., domicilio, expediente{documentos[]}}
+end
+API -> ALS : actualizarAlumno(boleta, cuerpo)
+ALS -> DB : Buscar alumno (rol Alumno: boleta del token)
+alt No existe o no es su propio perfil
+    ALS --> WEB : 404 ALUMNO_NO_ENCONTRADO
+else Campo no permitido para el rol, formato inválido o correo de otro alumno
+    ALS --> WEB : 400 DATOS_INVALIDOS
+else Datos válidos
+    ALS -> DB : Actualizar solo los campos permitidos al rol
+    ALS --> WEB : 200 Alumno
+end
+note over WEB : Muestra el resultado\na quien hizo el cambio
+
+== 5. Consultar expediente · GET /api/v1/alumnos/{boleta}/expediente ==
+
+ADM -> WEB : Abrir el expediente del alumno
+WEB -> API : GET /api/v1/alumnos/{boleta}/expediente
+API -> EXP : consultarExpediente(boleta)
+EXP -> DB : Consultar alumno y documentos
+alt El alumno no existe
+    EXP --> WEB : 404 ALUMNO_NO_ENCONTRADO
+else Existe
+    EXP -> G6 : GET /api/v1/alumnos/{boleta}/calificaciones (token M2M)
+    G6 --> EXP : 200 List<CalificacionMateria> ([] si no hay publicadas)
+    EXP -> EXP : Calcular documentos faltantes y expediente completo
+    EXP --> WEB : 200 Expediente {documentos[], documentosFaltantes[],\nexpedienteCompleto, calificaciones[]}
+end
+WEB --> ADM : Mostrar documentos, faltantes y calificaciones
+
+== 6. Cambiar situación administrativa · PATCH /api/v1/alumnos/{boleta}/situacion ==
+
+ADM -> WEB : Elegir la nueva situación y el motivo
+WEB -> API : PATCH /api/v1/alumnos/{boleta}/situacion\n{situacionNueva, motivo}
+API -> SIT : actualizarSituacion(boleta, cuerpo)
+SIT -> DB : Consultar la situación actual
+alt El alumno no existe
+    SIT --> WEB : 404 ALUMNO_NO_ENCONTRADO
+else Falta el motivo o la situación no existe
+    SIT --> WEB : 400 DATOS_INVALIDOS
+else Cambio no permitido (desde BAJA_DEFINITIVA)
+    SIT --> WEB : 400 CAMBIO_NO_PERMITIDO
+else Cambio válido
+    SIT -> DB : Actualizar situación y agregar al historial\n(una sola transacción)
+    SIT --> WEB : 200 CambioSituacion {situacionAnterior, situacionActual, motivo, historial[]}
+end
+WEB --> ADM : Mostrar la nueva situación
+
+== 7. Consulta desde GC-5 antes de inscribir · GET /api/v1/alumnos/{boleta} ==
+
+G5 -> API : GET /api/v1/alumnos/{boleta} (token M2M)
+API -> ALS : consultarAlumno(boleta)
+ALS -> DB : Consultar alumno
+alt El alumno no existe
+    ALS --> G5 : 404 ALUMNO_NO_ENCONTRADO
+else Existe
+    ALS --> G5 : 200 Alumno {boleta, ..., situacionActual}
+end
+note right of G5
+  GC-5 decide con situacionActual
+  si el alumno puede inscribirse.
+end note
 @enduml
