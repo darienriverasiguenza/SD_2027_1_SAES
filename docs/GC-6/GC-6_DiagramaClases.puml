@@ -6,47 +6,40 @@ title GC-6: Evaluación y calificaciones\n<size:11>Diagrama de clases · servici
 
 package "GC-6 · Servicios (AWS Lambda)" <<Rectangle>> {
   class EvaluacionesService <<servicio>> {
-    -repositorio: EvaluacionesRepositorio
-    --
     +registrarEvaluacion(cuerpo: EvaluacionNueva): Evaluacion
-    <size:9><color:#5B6B7F>POST /api/v1/evaluaciones → 201 · Docente, Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>POST /api/v1/evaluaciones → 201 · Docente, Administrador</color></size>
     ..
     +consultarEvaluaciones(idGrupo: Long, periodo?: Periodo): List<Evaluacion>
-    <size:9><color:#5B6B7F>GET /api/v1/evaluaciones → 200 · Docente, Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/evaluaciones → 200 · Docente, Administrador</color></size>
     ..
     +cerrarActa(idEvaluacion: Long, cuerpo: CerrarActaRequest): Evaluacion
-    <size:9><color:#5B6B7F>PATCH /api/v1/evaluaciones/{idEvaluacion}/acta → 200 · Docente, Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>PATCH /api/v1/evaluaciones/{idEvaluacion}/acta → 200 · Docente, Administrador</color></size>
   }
   class CalificacionesService <<servicio>> {
-    -repositorio: CalificacionesRepositorio
-    -clienteGC5: ClienteGC5Inscripciones
-    --
     +consultarListaCaptura(idEvaluacion: Long): List<CalificacionAlumno>
-    <size:9><color:#5B6B7F>GET /api/v1/evaluaciones/{idEvaluacion}/calificaciones → 200 · Docente, Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/evaluaciones/{idEvaluacion}/calificaciones → 200 · Docente, Administrador</color></size>
     ..
     +asignarCalificacion(idEvaluacion: Long, boleta: Boleta, cuerpo: AsignarCalificacionRequest): CalificacionAlumno
-    <size:9><color:#5B6B7F>PUT /api/v1/evaluaciones/{idEvaluacion}/calificaciones/{boleta} → 200/201 · Docente</color></size>
+    {method} <size:9><color:#5B6B7F>PUT /api/v1/evaluaciones/{idEvaluacion}/calificaciones/{boleta} → 200/201 · Docente</color></size>
     ..
     +solicitarCorreccion(cuerpo: SolicitarCorreccionRequest): SolicitudCorreccion
-    <size:9><color:#5B6B7F>POST /api/v1/solicitudes-correccion → 201 · Docente</color></size>
+    {method} <size:9><color:#5B6B7F>POST /api/v1/solicitudes-correccion → 201 · Docente</color></size>
     ..
     +consultarSolicitudesCorreccion(estado?: PENDIENTE|AUTORIZADA|RECHAZADA): List<SolicitudCorreccion>
-    <size:9><color:#5B6B7F>GET /api/v1/solicitudes-correccion → 200 · Docente, Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/solicitudes-correccion → 200 · Docente, Administrador</color></size>
     ..
     +resolverCorreccion(id: Long, cuerpo: ResolverCorreccionRequest): SolicitudCorreccion
-    <size:9><color:#5B6B7F>PATCH /api/v1/solicitudes-correccion/{id} → 200 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>PATCH /api/v1/solicitudes-correccion/{id} → 200 · Administrador</color></size>
   }
   class ResultadosService <<servicio>> {
-    -repositorio: ResultadosRepositorio
-    --
     +consolidar(cuerpo: ConsolidarRequest): Consolidacion
-    <size:9><color:#5B6B7F>POST /api/v1/consolidaciones → 201 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>POST /api/v1/consolidaciones → 201 · Administrador</color></size>
     ..
     +publicarResultados(id: Long): Consolidacion
-    <size:9><color:#5B6B7F>PATCH /api/v1/consolidaciones/{id}/publicacion → 200 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>PATCH /api/v1/consolidaciones/{id}/publicacion → 200 · Administrador</color></size>
     ..
     +consultarCalificaciones(boleta: Boleta, periodo?: Periodo): List<CalificacionMateria>
-    <size:9><color:#5B6B7F>GET /api/v1/alumnos/{boleta}/calificaciones → 200 · Alumno, Administrador, Servicio GC-2</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/alumnos/{boleta}/calificaciones → 200 · Alumno, Administrador, Servicio GC-2</color></size>
   }
 }
 

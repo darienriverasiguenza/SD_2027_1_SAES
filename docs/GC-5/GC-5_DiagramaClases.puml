@@ -6,60 +6,41 @@ title GC-5: Inscripciones y reinscripciones\n<size:11>Diagrama de clases · serv
 
 package "GC-5 · Servicios (AWS Lambda)" <<Rectangle>> {
   class ElegibilidadService <<servicio>> {
-    -repositorio: ElegibilidadRepositorio
-    -clienteGC2: ClienteGC2Alumnos
-    -clienteGC4: ClienteGC4Oferta
-    -clienteGC7: ClienteGC7Trayectoria
-    -clienteGC10: ClienteGC10Periodos
-    --
     +consultarElegibilidad(boleta: Boleta, tipoProceso: TipoProceso): ConsultarElegibilidadResponse
-    <size:9><color:#5B6B7F>GET /api/v1/inscripciones/elegibilidad → 200 · Alumno, Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/inscripciones/elegibilidad → 200 · Alumno, Administrador</color></size>
     ..
     +validarSeleccion(cuerpo: ValidarSeleccionRequest): ResultadoValidacion
-    <size:9><color:#5B6B7F>POST /api/v1/inscripciones/validacion → 200 · Alumno, Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>POST /api/v1/inscripciones/validacion → 200 · Alumno, Administrador</color></size>
   }
   class InscripcionesService <<servicio>> {
-    -repositorio: InscripcionesRepositorio
-    -elegibilidad: ElegibilidadService
-    -clienteGC4: ClienteGC4Oferta
-    --
     +realizarInscripcion(cuerpo: SolicitudCarga): Registro
-    <size:9><color:#5B6B7F>POST /api/v1/inscripciones → 201 · Alumno, Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>POST /api/v1/inscripciones → 201 · Alumno, Administrador</color></size>
     ..
     +consultarInscripciones(boleta?: Boleta, idGrupo?: Long, periodo?: Periodo): List<Inscripcion>
-    <size:9><color:#5B6B7F>GET /api/v1/inscripciones → 200 · Alumno, Docente, Administrador, Servicio GC-6</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/inscripciones → 200 · Alumno, Docente, Administrador, Servicio GC-6</color></size>
     ..
     +consultarInscripcion(id: Long): Inscripcion
-    <size:9><color:#5B6B7F>GET /api/v1/inscripciones/{id} → 200 · Alumno, Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/inscripciones/{id} → 200 · Alumno, Administrador</color></size>
   }
   class ReinscripcionesService <<servicio>> {
-    -repositorio: ReinscripcionesRepositorio
-    -elegibilidad: ElegibilidadService
-    -clienteGC4: ClienteGC4Oferta
-    -comprobantes: AlmacenS3
-    --
     +realizarReinscripcion(cuerpo: SolicitudCarga): Registro
-    <size:9><color:#5B6B7F>POST /api/v1/reinscripciones → 201 · Alumno, Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>POST /api/v1/reinscripciones → 201 · Alumno, Administrador</color></size>
     ..
     +descargarComprobante(id: String, boleta: Boleta): Archivo
-    <size:9><color:#5B6B7F>GET /api/v1/reinscripciones/{id}/comprobante → 200 · Alumno, Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/reinscripciones/{id}/comprobante → 200 · Alumno, Administrador</color></size>
   }
   class MovimientosService <<servicio>> {
-    -repositorio: MovimientosRepositorio
-    -elegibilidad: ElegibilidadService
-    -clienteGC4: ClienteGC4Oferta
-    --
     +registrarMovimiento(cuerpo: MovimientoNuevo): Registro
-    <size:9><color:#5B6B7F>POST /api/v1/movimientos-academicos → 201 · Alumno, Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>POST /api/v1/movimientos-academicos → 201 · Alumno, Administrador</color></size>
     ..
     +consultarMovimientos(boleta?: Boleta, tipo?: TipoMovimiento, estado?: EstadoMovimiento): List<BitacoraMovimiento>
-    <size:9><color:#5B6B7F>GET /api/v1/movimientos-academicos → 200 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/movimientos-academicos → 200 · Administrador</color></size>
     ..
     +consultarMovimiento(id: String): BitacoraMovimiento
-    <size:9><color:#5B6B7F>GET /api/v1/movimientos-academicos/{id} → 200 · Alumno, Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/movimientos-academicos/{id} → 200 · Alumno, Administrador</color></size>
     ..
     +resolverMovimiento(id: String, cuerpo: ResolverMovimientoRequest): Registro
-    <size:9><color:#5B6B7F>PATCH /api/v1/movimientos-academicos/{id}/estado → 200 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>PATCH /api/v1/movimientos-academicos/{id}/estado → 200 · Administrador</color></size>
   }
 }
 

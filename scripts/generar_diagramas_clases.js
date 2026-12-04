@@ -26,17 +26,11 @@ const DEPENDENCIAS = [
   ['GC-6', 'GC-5', 'inscritos del grupo'],
 ];
 
-// Atributos de cada clase de servicio = sus dependencias. Toda clase de servicio tiene además
-// su repositorio (acceso a su esquema de RDS). Clave: 'GC-N/Tag' del contrato.
-const ATRIBUTOS = {
-  'GC-1/Sesión': ['userPool: CognitoUserPool'],
-  'GC-2/Expediente': ['clienteGC6: ClienteGC6Calificaciones', 'documentos: AlmacenS3'],
-  'GC-3/Asignaciones': ['clienteGC4: ClienteGC4Oferta'],
-  'GC-5/Elegibilidad': ['clienteGC2: ClienteGC2Alumnos', 'clienteGC4: ClienteGC4Oferta', 'clienteGC7: ClienteGC7Trayectoria', 'clienteGC10: ClienteGC10Periodos'],
-  'GC-5/Inscripciones': ['elegibilidad: ElegibilidadService', 'clienteGC4: ClienteGC4Oferta'],
-  'GC-5/Reinscripciones': ['elegibilidad: ElegibilidadService', 'clienteGC4: ClienteGC4Oferta', 'comprobantes: AlmacenS3'],
-  'GC-5/Movimientos': ['elegibilidad: ElegibilidadService', 'clienteGC4: ClienteGC4Oferta'],
-  'GC-6/Calificaciones': ['clienteGC5: ClienteGC5Inscripciones'],
+// Servicios que llaman a otro servicio del mismo GC (flecha "usa"). Clave: 'GC-N/Tag' del contrato.
+const USA = {
+  'GC-5/Inscripciones': ['Elegibilidad'],
+  'GC-5/Reinscripciones': ['Elegibilidad'],
+  'GC-5/Movimientos': ['Elegibilidad'],
 };
 const sinAcentos = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 const pascal = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -142,11 +136,6 @@ function operaciones(ctx, tipos) {
 
 const firma = (o) => `${o.id}(${o.params.map((p) => `${p.nombre}${p.req ? '' : '?'}: ${p.tipo}`).join(', ')}): ${o.ret}`;
 const alias = (s) => sinAcentos(s).replace(/[^A-Za-z0-9]/g, '');
-const esquemaRds = (gc) => `"${gc.toLowerCase().replace('-', '')}"`;
-const atributosServicio = (gc, tag) => [
-  `-repositorio: ${alias(tag)}Repositorio`,
-  ...(ATRIBUTOS[`${gc}/${tag}`] || []).map((a) => `-${a}`),
-];
 
 // ---------- Generación ----------
 const archivos = fs.readdirSync(DIR_CONTRATOS).filter((f) => /^GC-\d+_.*\.json$/.test(f)).sort();
@@ -173,12 +162,10 @@ for (const archivo of archivos) {
   for (const [tag, lista] of porTag) {
     const cls = `${alias(tag)}Service`;
     p += `  class ${cls} <<servicio>> {\n`;
-    atributosServicio(gc, tag).forEach((a) => { p += `    ${a}\n`; });
-    p += '    --\n';
     lista.forEach((o, i) => {
       if (i) p += '    ..\n';
       p += `    +${firma(o)}\n`;
-      p += `    <size:9><color:#5B6B7F>${o.metodo} /api/v1${o.ruta} → ${o.codigo} · ${o.roles.join(', ')}</color></size>\n`;
+      p += `    {method} <size:9><color:#5B6B7F>${o.metodo} /api/v1${o.ruta} → ${o.codigo} · ${o.roles.join(', ')}</color></size>\n`;
     });
     p += '  }\n';
   }
@@ -203,11 +190,7 @@ for (const archivo of archivos) {
   const nombresEn = (t) => (t.match(/[A-Z][A-Za-z0-9]*/g) || []).filter((n) => usados.has(n) || tipos.enums.has(n));
   for (const [tag, lista] of porTag) {
     const cls = `${alias(tag)}Service`;
-    // Servicio que usa a otro servicio del mismo GC (atributo de tipo XService)
-    (ATRIBUTOS[`${gc}/${tag}`] || []).forEach((a) => {
-      const t = a.split(': ')[1];
-      if (t.endsWith('Service') && [...porTag.keys()].some((k) => `${alias(k)}Service` === t)) rel.add(`${cls} --> ${t} : usa`);
-    });
+    (USA[`${gc}/${tag}`] || []).filter((t) => porTag.has(t)).forEach((t) => rel.add(`${cls} --> ${alias(t)}Service : usa`));
     lista.forEach((o) => {
       [...o.params.map((x) => x.tipo), o.ret].flatMap(nombresEn).forEach((n) => rel.add(`${cls} ..> ${n}`));
     });
@@ -227,7 +210,7 @@ for (const archivo of archivos) {
 
 // ---------- Vista general ----------
 let g = `@startuml\n${ENCABEZADO}!include ../estilo-clases.iuml\n\n`;
-g += 'title Mapa de servicios SAES · Diagrama de clases (vista general)\\n<size:11>Una clase de servicio por grupo de capacidades · atributos = dependencias (repositorios, clientes de otros GC, S3) · métodos = operaciones del contrato /api/v1</size>\n\n';
+g += 'title Mapa de servicios SAES · Diagrama de clases (vista general)\\n<size:11>Una clase de servicio por grupo de capacidades · métodos = operaciones del contrato /api/v1</size>\n\n';
 g += 'package "Tipos comunes" <<Rectangle>> {\n'
   + '  class Error <<dto>> {\n    codigo: String\n    mensaje: String\n    campos: List<CampoError>\n  }\n'
   + '  class CampoError <<dto>> {\n    campo: String\n    mensaje: String\n  }\n'
@@ -237,12 +220,6 @@ g += 'package "Tipos comunes" <<Rectangle>> {\n'
   + '  Error "1" *-- "0..*" CampoError\n}\n\n';
 for (const { gc, titulo, ops } of general) {
   g += `class "${gc} ${titulo}" as ${alias(gc)} <<servicio>> {\n`;
-  g += `  -esquemaRds: String = ${esquemaRds(gc)}\n`;
-  const tags = [...new Set(ops.map((o) => o.tag))];
-  const extra = new Set(tags.flatMap((t) => ATRIBUTOS[`${gc}/${t}`] || []).filter((a) => !a.includes('Service')));
-  tags.forEach((t) => { g += `  -${sinAcentos(t).charAt(0).toLowerCase() + alias(t).slice(1)}: ${alias(t)}Repositorio\n`; });
-  extra.forEach((a) => { g += `  -${a}\n`; });
-  g += '  --\n';
   ops.forEach((o) => { g += `  +${firma(o)}\n`; });
   g += '}\n';
 }

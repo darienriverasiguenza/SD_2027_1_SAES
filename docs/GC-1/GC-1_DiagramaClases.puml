@@ -6,20 +6,15 @@ title GC-1: Identidad y acceso\n<size:11>Diagrama de clases · servicios y DTO �
 
 package "GC-1 · Servicios (AWS Lambda)" <<Rectangle>> {
   class SesionService <<servicio>> {
-    -repositorio: SesionRepositorio
-    -userPool: CognitoUserPool
-    --
     +obtenerSesion(): Sesion
-    <size:9><color:#5B6B7F>GET /api/v1/auth/me → 200 · Alumno, Docente, Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/auth/me → 200 · Alumno, Docente, Administrador</color></size>
   }
   class RolesService <<servicio>> {
-    -repositorio: RolesRepositorio
-    --
     +consultarRoles(): List<RolPermisos>
-    <size:9><color:#5B6B7F>GET /api/v1/roles → 200 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/roles → 200 · Administrador</color></size>
     ..
     +actualizarPermisos(id: Rol, cuerpo: ActualizarPermisosRequest): RolPermisos
-    <size:9><color:#5B6B7F>PUT /api/v1/roles/{id}/permisos → 200 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>PUT /api/v1/roles/{id}/permisos → 200 · Administrador</color></size>
   }
 }
 

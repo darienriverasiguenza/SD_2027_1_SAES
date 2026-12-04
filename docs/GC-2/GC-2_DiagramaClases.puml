@@ -6,33 +6,25 @@ title GC-2: Gestión de alumnos\n<size:11>Diagrama de clases · servicios y DTO 
 
 package "GC-2 · Servicios (AWS Lambda)" <<Rectangle>> {
   class AlumnosService <<servicio>> {
-    -repositorio: AlumnosRepositorio
-    --
     +registrarAlumno(cuerpo: AlumnoNuevo): AlumnoRegistrado
-    <size:9><color:#5B6B7F>POST /api/v1/alumnos → 201 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>POST /api/v1/alumnos → 201 · Administrador</color></size>
     ..
     +consultarAlumnos(criterio: String): List<AlumnoResumen>
-    <size:9><color:#5B6B7F>GET /api/v1/alumnos → 200 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/alumnos → 200 · Administrador</color></size>
     ..
     +consultarAlumno(boleta: Boleta): Alumno
-    <size:9><color:#5B6B7F>GET /api/v1/alumnos/{boleta} → 200 · Administrador, Alumno, Servicio GC-5</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/alumnos/{boleta} → 200 · Administrador, Alumno, Servicio GC-5</color></size>
     ..
     +actualizarAlumno(boleta: Boleta, cuerpo: ContactoAlumno | AlumnoEdicion): Alumno
-    <size:9><color:#5B6B7F>PUT /api/v1/alumnos/{boleta} → 200 · Alumno, Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>PUT /api/v1/alumnos/{boleta} → 200 · Alumno, Administrador</color></size>
   }
   class ExpedienteService <<servicio>> {
-    -repositorio: ExpedienteRepositorio
-    -clienteGC6: ClienteGC6Calificaciones
-    -documentos: AlmacenS3
-    --
     +consultarExpediente(boleta: Boleta): Expediente
-    <size:9><color:#5B6B7F>GET /api/v1/alumnos/{boleta}/expediente → 200 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/alumnos/{boleta}/expediente → 200 · Administrador</color></size>
   }
   class SituacionService <<servicio>> {
-    -repositorio: SituacionRepositorio
-    --
     +actualizarSituacion(boleta: Boleta, cuerpo: ActualizarSituacionRequest): CambioSituacion
-    <size:9><color:#5B6B7F>PATCH /api/v1/alumnos/{boleta}/situacion → 200 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>PATCH /api/v1/alumnos/{boleta}/situacion → 200 · Administrador</color></size>
   }
 }
 

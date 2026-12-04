@@ -41,12 +41,12 @@ para que el conflicto se corrija en el contrato del GC.
 | Archivo | Contenido |
 |---|---|
 | `MapaServicios/MapaServicios_Componentes.puml` | Componentes: frontend, Cognito, API Gateway, un componente Lambda por GC con sus rutas, dependencias entre GC e infraestructura (RDS, S3, SNS, CloudWatch). Se edita a mano. |
-| `MapaServicios/MapaServicios_Clases.puml` | Vista general (maestro): una clase de servicio por GC con sus atributos (dependencias) y todos sus métodos. **Generado.** |
-| `GC-N/GC-N_DiagramaClases.puml` | Clases de servicio (atributos = repositorio, clientes de otros GC, S3; métodos con parámetros, retorno, ruta y roles) y DTO de cada GC con sus campos. **Generado.** |
+| `MapaServicios/MapaServicios_Clases.puml` | Vista general (maestro): una clase de servicio por GC con todos sus métodos. **Generado.** |
+| `GC-N/GC-N_DiagramaClases.puml` | Clases de servicio (métodos con parámetros, retorno, ruta y roles) y DTO de cada GC con sus campos. **Generado.** |
 
-Los servicios son Lambdas sin estado: sus **atributos** son sus dependencias (repositorio de su
-esquema RDS, clientes HTTP de otros GC, almacenamiento S3); los **datos** están en los DTO.
-Las dependencias por servicio se configuran en `ATRIBUTOS` del script.
+Las clases de servicio solo tienen métodos (cada método es una operación de la API); los
+atributos están en los DTO, que son los campos del JSON. Las flechas "usa" entre servicios
+del mismo GC se configuran en `USA` del script.
 
 Los diagramas de clases se generan desde los contratos JSON; no se editan a mano:
 

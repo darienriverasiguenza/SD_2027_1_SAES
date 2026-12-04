@@ -6,32 +6,27 @@ title GC-3: Gestión de docentes\n<size:11>Diagrama de clases · servicios y DTO
 
 package "GC-3 · Servicios (AWS Lambda)" <<Rectangle>> {
   class DocentesService <<servicio>> {
-    -repositorio: DocentesRepositorio
-    --
     +consultarDocentes(estatus?: EstatusDocente): List<Docente>
-    <size:9><color:#5B6B7F>GET /api/v1/docentes → 200 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/docentes → 200 · Administrador</color></size>
     ..
     +actualizarDocente(id: Long, cuerpo: DocenteEdicion): Confirmacion
-    <size:9><color:#5B6B7F>PUT /api/v1/docentes/{id} → 200 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>PUT /api/v1/docentes/{id} → 200 · Administrador</color></size>
     ..
     +consultarCargaAcademica(id: Long, periodo?: Periodo): CargaAcademica
-    <size:9><color:#5B6B7F>GET /api/v1/docentes/{id}/carga-academica → 200 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/docentes/{id}/carga-academica → 200 · Administrador</color></size>
   }
   class AsignacionesService <<servicio>> {
-    -repositorio: AsignacionesRepositorio
-    -clienteGC4: ClienteGC4Oferta
-    --
     +asignarDocente(cuerpo: AsignacionDatos): ConfirmacionAsignacion
-    <size:9><color:#5B6B7F>POST /api/v1/asignaciones → 201 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>POST /api/v1/asignaciones → 201 · Administrador</color></size>
     ..
     +consultarAsignaciones(idDocente?: Long, claveMateria?: String, idGrupo?: Long): List<Asignacion>
-    <size:9><color:#5B6B7F>GET /api/v1/asignaciones → 200 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/asignaciones → 200 · Administrador</color></size>
     ..
     +consultarAsignacion(id: Long): Asignacion
-    <size:9><color:#5B6B7F>GET /api/v1/asignaciones/{id} → 200 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>GET /api/v1/asignaciones/{id} → 200 · Administrador</color></size>
     ..
     +actualizarAsignacion(id: Long, cuerpo: AsignacionDatos): ConfirmacionAsignacion
-    <size:9><color:#5B6B7F>PUT /api/v1/asignaciones/{id} → 200 · Administrador</color></size>
+    {method} <size:9><color:#5B6B7F>PUT /api/v1/asignaciones/{id} → 200 · Administrador</color></size>
   }
 }
 
