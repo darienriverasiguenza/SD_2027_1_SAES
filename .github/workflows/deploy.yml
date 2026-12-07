@@ -1,0 +1,39 @@
+name: Deploy AWS (saes-dev)
+
+on:
+  push:
+    branches: [main]
+    paths: ["infrastructure/**", "services/**"]
+  pull_request:
+    paths: ["infrastructure/**", "services/**"]
+  workflow_dispatch:
+
+permissions:
+  id-token: write # OIDC
+  contents: read
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/setup-sam@v2
+        with: { use-installer: true }
+      - run: sam validate --lint --region us-east-2
+        working-directory: infrastructure
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency: saes-dev # nunca dos despliegues a la vez
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/setup-sam@v2
+        with: { use-installer: true }
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-2
+      - run: sam build && sam deploy --no-progressbar
+        working-directory: infrastructure

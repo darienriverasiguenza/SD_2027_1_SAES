@@ -1,0 +1,54 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: SAES - infraestructura base (SQS + Lambda). Cada GC agrega aqui sus recursos con prefijo Gc<n>.
+
+Globals:
+  Function:
+    Timeout: 10
+    MemorySize: 128
+    # Sin VpcConfig a proposito: una Lambda dentro de VPC necesita NAT/VPC endpoint (cobran) para llegar a SQS.
+
+Resources:
+  SaesDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600 # 14 dias para revisar mensajes fallidos
+
+  SaesQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 60 # >= 6x el Timeout de la Lambda consumidora
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt SaesDLQ.Arn
+        maxReceiveCount: 3
+
+  # Lambda de ejemplo para comprobar el pipeline. Reemplazar cuando se defina el stack.
+  HealthFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      Handler: index.handler
+      InlineCode: |
+        def handler(event, context):
+            for r in event.get("Records", []):
+                print("mensaje recibido:", r["body"])
+            return {"ok": True}
+      Policies:
+        - SQSPollerPolicy:
+            QueueName: !GetAtt SaesQueue.QueueName
+        - SSMParameterReadPolicy:
+            ParameterName: saes/*
+      Events:
+        Cola:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt SaesQueue.Arn
+            BatchSize: 10
+
+Outputs:
+  SaesQueueUrl:
+    Value: !Ref SaesQueue
+  SaesQueueArn:
+    Value: !GetAtt SaesQueue.Arn
+  SaesDLQUrl:
+    Value: !Ref SaesDLQ
