@@ -1,0 +1,41 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  SAES - se aplica UNA sola vez desde la consola (CloudFormation > Create stack).
+  Permite que GitHub Actions despliegue sin llaves de acceso (OIDC), solo desde la rama main.
+
+Parameters:
+  GitHubRepo:
+    Type: String
+    Default: darienriverasiguenza/SD_2027_1_SAES
+
+Resources:
+  GitHubOIDC:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: saes-github-deploy
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubOIDC
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepo}:ref:refs/heads/main
+      # shortcut: permisos amplios para no pelear con IAM al inicio; acotar cuando el template se estabilice.
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/PowerUserAccess
+        - arn:aws:iam::aws:policy/IAMFullAccess
+
+Outputs:
+  DeployRoleArn:
+    Description: Copiar a GitHub > Settings > Secrets and variables > Actions > Variables como AWS_DEPLOY_ROLE_ARN
+    Value: !GetAtt DeployRole.Arn
