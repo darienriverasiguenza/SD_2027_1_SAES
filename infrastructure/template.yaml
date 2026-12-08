@@ -83,6 +83,35 @@ Resources:
   # ============ Modulos: cada equipo agrega aqui su Lambda (ver README > "Agregar tu Lambda") ============
   # --- GC-1 Identidad y acceso ---
   # --- GC-2 Gestion de alumnos ---
+  Gc2AlumnosFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-2-alumnos/
+      Handler: app.handler
+      Environment:
+        Variables:
+          DB_NAME: gc2
+          USER_POOL_ID: !Ref SaesUserPool
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+        - Statement: # GC-2 da de alta a los alumnos en Cognito, actualiza su correo/nombre y los desactiva en baja definitiva
+            - Effect: Allow
+              Action:
+                - cognito-idp:AdminCreateUser
+                - cognito-idp:AdminAddUserToGroup
+                - cognito-idp:AdminUpdateUserAttributes
+                - cognito-idp:AdminDisableUser
+                - cognito-idp:AdminEnableUser
+                - cognito-idp:AdminDeleteUser
+              Resource: !GetAtt SaesUserPool.Arn
+      Events:
+        RegistrarAlumno: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/alumnos, Method: POST } }
+        ConsultarAlumnos: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/alumnos, Method: GET } }
+        ConsultarAlumno: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}", Method: GET } }
+        ActualizarAlumno: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}", Method: PUT } }
+        ConsultarExpediente: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}/expediente", Method: GET } }
+        ActualizarSituacion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}/situacion", Method: PATCH } }
   # --- GC-3 Gestion de docentes ---
   # --- GC-4 Oferta academica ---
   # --- GC-5 Inscripciones ---
