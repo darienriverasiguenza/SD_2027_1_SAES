@@ -4,7 +4,7 @@ Objetivo: **$0 de gasto**. Todo usa el *Free plan* de AWS (cuentas nuevas desde 
 
 > ⚠️ Nunca aceptes "Upgrade to Paid plan". Si se acaban los créditos o los 6 meses, la cuenta se pausa, pero no cobra.
 
-## Estado actual (2026-12-07)
+## Estado actual (2026-12-08)
 
 | Recurso | Valor |
 |---|---|
@@ -15,8 +15,10 @@ Objetivo: **$0 de gasto**. Todo usa el *Free plan* de AWS (cuentas nuevas desde 
 | Endpoint BD | `saes-db.cpywao0qw5xh.us-east-2.rds.amazonaws.com:3306` · usuario `admin` |
 | Security group | `default` (sg-0123145c2be5248e4) con 3306 abierto a 0.0.0.0/0 |
 | Rol de despliegue GitHub | `arn:aws:iam::022444446525:role/saes-github-deploy` (stack `saes-bootstrap`) |
+| Stack `saes-dev` (al hacer merge) | Cognito `saes-usuarios` (grupos Alumno/Docente/Administrador, tier Lite) + API Gateway HTTP `/api/v1` con authorizer JWT. Las Lambdas las agrega cada equipo. |
+| Acceso AWS | Solo **líderes de cada GC** (settings.aws.com → Equipo) + la propietaria |
 
-Pendiente: variable `AWS_DEPLOY_ROLE_ARN` en GitHub · `CREATE DATABASE saes` + usuario `saes_app` (la creación sencilla no crea la BD inicial) · parámetros `/saes/db/*` en Parameter Store · invitar al equipo desde settings.aws.com → Equipo.
+Pendiente: variable `AWS_DEPLOY_ROLE_ARN` en GitHub · merge del PR · invitar a los líderes · esquemas `gc1`…`gc6` + usuario `saes_app` + parámetros `/saes/db/*` (la creación sencilla no crea ninguna BD inicial) · borrar el grupo de parámetros `saes-mariadb` (no se usa).
 
 **Encender/apagar la BD:** RDS → Bases de datos → `saes-db` → Acciones → *Iniciar* / *Detener temporalmente*. AWS la vuelve a encender sola a los 7 días.
 
@@ -29,15 +31,14 @@ Pendiente: variable `AWS_DEPLOY_ROLE_ARN` en GitHub · `CREATE DATABASE saes` + 
 ## 2. Alerta de gasto
 **Billing and Cost Management → Budgets → Create budget → Use a template → Zero spend budget**, con el correo del equipo. Llega un aviso en cuanto algo cueste $0.01.
 
-## 3. Acceso para el equipo (IAM Identity Center, gratis)
-1. **IAM Identity Center → Enable**.
-2. **Permission sets**: crear `AdministratorAccess` (para la dueña) y `PowerUserAccess` (para el equipo).
-3. **Groups**: crear `Admins` y `Devs`. **Users**: un usuario por integrante (les llega un correo).
-4. **AWS accounts** → seleccionar la cuenta → asignar `Admins`→AdministratorAccess y `Devs`→PowerUserAccess.
-5. Copiar el **AWS access portal URL** (`https://d-xxxx.awsapps.com/start`) y pasarlo al equipo.
-6. Cada integrante, en su máquina:
+## 3. Acceso para los líderes de equipo
+Solo la **propietaria** y **un líder por GC** entran a AWS. El resto del equipo programa y sube cambios por GitHub; no necesita cuenta de AWS.
+
+1. **settings.aws.com → Equipo → Invitar un nuevo miembro del equipo**: correo del líder + proyecto **Minimum Delightful Product** → *Enviar invitación* (caduca en 14 días).
+2. El líder acepta el correo, crea su contraseña y entra desde settings.aws.com → Proyectos → **Consola de AWS**. Tiene permisos de **desarrollador** (sin facturación ni administración de miembros).
+3. En su máquina (opcional, para ver logs por terminal):
    ```bash
-   aws configure sso          # SSO start URL = el portal; región us-east-2; perfil: saes
+   aws configure sso          # usar el portal de acceso que aparece en el correo; región us-east-2; perfil: saes
    aws sts get-caller-identity --profile saes
    ```
 
@@ -54,25 +55,27 @@ Pendiente: variable `AWS_DEPLOY_ROLE_ARN` en GitHub · `CREATE DATABASE saes` + 
 | Instance class | **db.t4g.micro** |
 | Storage | gp2, **20 GB**, ❌ *Enable storage autoscaling* |
 | Connectivity | Default VPC, **Public access: Yes**, nuevo security group `saes-db-sg` |
-| Additional config → Initial database name | `saes` |
+| Additional config → Initial database name | (vacío: se crea un esquema por GC, ver abajo) |
 | Backup retention | 1 día |
 | ❌ Desmarcar | Performance Insights, Enhanced monitoring, Multi-AZ |
 
-**Por qué es pública:** las Lambdas corren fuera de la VPC. Meterlas a la VPC obliga a usar NAT Gateway o VPC endpoints para llegar a SQS, y eso cobra (~$7–32 USD al mes).
+**Por qué es pública:** las Lambdas corren fuera de la VPC. Meterlas a la VPC obliga a usar NAT Gateway o VPC endpoints para llegar a otros servicios de AWS (SQS, SNS, etc.), y eso cobra (~$7–32 USD al mes).
 
 Después de crearla:
 1. **Security group `saes-db-sg` → Inbound**: MySQL/Aurora 3306 desde `0.0.0.0/0`. Las Lambdas no tienen una IP fija.
 2. **Forzar SSL**: RDS → Parameter groups → Create (familia `mariadbXX.X`, nombre `saes-mariadb`) → editar `require_secure_transport = 1` → asignarlo a la instancia (*Modify*) → reiniciar.
-3. **Usuario de la aplicación** (no usar `admin` en el código):
+3. **Un esquema por GC + usuario de la aplicación** (no usar `admin` en el código):
    ```sql
+   CREATE DATABASE gc1; CREATE DATABASE gc2; CREATE DATABASE gc3;
+   CREATE DATABASE gc4; CREATE DATABASE gc5; CREATE DATABASE gc6;
    CREATE USER 'saes_app'@'%' IDENTIFIED BY '<otra-contraseña-fuerte>' REQUIRE SSL;
-   GRANT SELECT, INSERT, UPDATE, DELETE ON saes.* TO 'saes_app'@'%';
+   GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON `gc%`.* TO 'saes_app'@'%';
    ```
+   Cada GC trabaja solo en su esquema; si necesita datos de otro GC, los pide por la API (contrato), no por SQL.
 4. **Guardar datos de conexión** en *Systems Manager → Parameter Store* (Standard tier = gratis):
    | Nombre | Tipo | Valor |
    |---|---|---|
    | `/saes/db/host` | String | endpoint de RDS |
-   | `/saes/db/name` | String | `saes` |
    | `/saes/db/user` | String | `saes_app` |
    | `/saes/db/password` | **SecureString** | contraseña de `saes_app` |
 
@@ -80,7 +83,7 @@ Después de crearla:
 
 ### Conectarse desde tu máquina
 ```bash
-mariadb -h <endpoint> -u admin -p --ssl saes
+mariadb -h <endpoint> -u saes_app -p --ssl gc2      # tu esquema
 # DBeaver / HeidiSQL / Workbench también sirven: activar "Use SSL".
 ```
 
@@ -94,10 +97,9 @@ mariadb -h <endpoint> -u admin -p --ssl saes
 ## 6. Comprobar que todo funciona
 ```bash
 aws cloudformation describe-stacks --stack-name saes-dev --profile saes \
-  --query "Stacks[0].Outputs"                                       # copia SaesQueueUrl
-aws sqs send-message --queue-url <SaesQueueUrl> --message-body hola --profile saes
+  --query "Stacks[0].StackStatus"                                   # CREATE_COMPLETE / UPDATE_COMPLETE
 ```
-CloudWatch → Log groups → `/aws/lambda/saes-dev-HealthFunction-…` → debe aparecer `mensaje recibido: hola`.
+Cuando un GC agregue su Lambda: CloudWatch → Log groups → `/aws/lambda/saes-dev-Gc<n>…` muestra sus logs.
 
 Billing → **Free plan**: créditos cerca de $200 y **$0** en cargos.
 

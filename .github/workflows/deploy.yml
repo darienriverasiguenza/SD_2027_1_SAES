@@ -13,6 +13,7 @@ permissions:
   contents: read
 
 jobs:
+  # En cada PR: valida el template y compila TODAS las Lambdas. Si algo falla, no se hace merge.
   validate:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -21,6 +22,9 @@ jobs:
       - uses: aws-actions/setup-sam@v2
         with: { use-installer: true }
       - run: sam validate --lint --region us-east-2
+        working-directory: infrastructure
+      # --use-container: compila cada Lambda en la imagen oficial de su lenguaje (cada GC usa uno distinto)
+      - run: sam build --use-container
         working-directory: infrastructure
 
   deploy:
@@ -35,5 +39,7 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: us-east-2
-      - run: sam build && sam deploy --no-progressbar
+      - run: sam build --use-container && sam deploy --no-progressbar
         working-directory: infrastructure
+      - name: URL de la API
+        run: aws cloudformation describe-stacks --stack-name saes-dev --query "Stacks[0].Outputs" --output table

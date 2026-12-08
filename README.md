@@ -1,56 +1,97 @@
 # SD_2027_1_SAES
 El proyecto se trata de una propuesta de actualización para el sistema de gestión escolar SAES mediante la implementación de una solución en la nube mediante una arquitectura SOA montada en AWS
 
-Configuración inicial de AWS (una sola vez): ver [docs/aws-setup.md](docs/aws-setup.md).
+- Configuración de AWS y estado actual: [docs/aws-setup.md](docs/aws-setup.md)
+- Flujo de trabajo para los equipos (PDF): [docs/Flujo_Trabajo_SAES.pdf](docs/Flujo_Trabajo_SAES.pdf)
+- Contratos de la API (qué hace cada GC): [docs/contratos/](docs/contratos/)
 
-## Cómo arrancar la aplicación
+## Arquitectura en una línea
 
-> Las partes marcadas **TODO (stack por definir)** se completan cuando el equipo elija lenguaje/framework.
+`Portal web` → **API Gateway** `/api/v1` (valida el token de **Cognito**) → **una Lambda por GC**, cada una en el lenguaje de su equipo → **MariaDB** (un esquema por GC).
+Todo se define en `infrastructure/template.yaml` y se despliega solo al hacer merge a `main`.
 
-**Requisitos:** Git · [AWS CLI v2](https://aws.amazon.com/cli/) · [SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html) · cliente MariaDB (o DBeaver/HeidiSQL) · Docker (opcional, solo para `sam local`) · **TODO (stack por definir): runtime (Node/Python/Java…)**
+## Equipos y lenguajes
 
-1. **Clonar y entrar con tu usuario de AWS**
-   ```bash
-   git clone https://github.com/darienriverasiguenza/SD_2027_1_SAES.git
-   cd SD_2027_1_SAES
-   aws configure sso                       # perfil: saes, región: us-east-2
-   aws sts get-caller-identity --profile saes
+Cada equipo elige su lenguaje. **Al elegirlo, el líder llena su fila** (runtimes válidos: [lista de AWS](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html)).
+
+| GC | Módulo | Líder (acceso AWS) | Lenguaje / `Runtime` | Carpeta | Recurso en el template |
+|---|---|---|---|---|---|
+| GC-1 | Identidad y acceso | TODO | TODO | `services/gc-1-identidad/` | `Gc1IdentidadFunction` |
+| GC-2 | Gestión de alumnos | TODO | TODO | `services/gc-2-alumnos/` | `Gc2AlumnosFunction` |
+| GC-3 | Gestión de docentes | TODO | TODO | `services/gc-3-docentes/` | `Gc3DocentesFunction` |
+| GC-4 | Oferta académica | TODO | TODO | `services/gc-4-oferta/` | `Gc4OfertaFunction` |
+| GC-5 | Inscripciones | TODO | TODO | `services/gc-5-inscripciones/` | `Gc5InscripcionesFunction` |
+| GC-6 | Evaluación y calificaciones | TODO | TODO | `services/gc-6-evaluacion/` | `Gc6EvaluacionFunction` |
+
+Los equipos se comunican **solo por HTTP + JSON según los contratos**, así que el lenguaje de cada uno no afecta a los demás.
+
+## Cómo arrancar (cada integrante)
+
+**Requisitos:** Git · [SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html) · **Docker** (compila y prueba tu Lambda con la imagen de tu lenguaje) · el lenguaje de tu equipo · cliente MariaDB (DBeaver/HeidiSQL).
+Solo los **líderes** necesitan además [AWS CLI v2](https://aws.amazon.com/cli/) y su usuario de AWS (`aws configure sso`, perfil `saes`, región `us-east-2`).
+
+```bash
+git clone https://github.com/darienriverasiguenza/SD_2027_1_SAES.git
+cd SD_2027_1_SAES
+cp .env.example .env            # valores de conexión: pídelos a tu líder. .env NUNCA se sube
+cd infrastructure
+sam build --use-container       # compila todas las Lambdas, cada una en su lenguaje
+sam local start-api             # API local en http://127.0.0.1:3000/api/v1/...
+```
+
+- **Base de datos:** se conecta con el endpoint y el usuario de MariaDB (ver docs/aws-setup.md). Los scripts van en `database/` y se aplican en orden numérico.
+- **Frontend (SPA):** TODO (framework por definir). Usa los *Outputs* del despliegue: `ApiUrl`, `UserPoolId` y `UserPoolClientId`.
+
+## Agregar tu Lambda (una por equipo)
+
+1. Crea la carpeta de tu GC (tabla de arriba) con tu código.
+2. En `infrastructure/template.yaml`, debajo de **tu** comentario `# --- GC-N ...`, agrega tu función con **las rutas de tu contrato**:
+   ```yaml
+   Gc2AlumnosFunction:
+     Type: AWS::Serverless::Function
+     Properties:
+       Runtime: python3.12                     # el lenguaje de tu equipo
+       CodeUri: ../services/gc-2-alumnos/
+       Handler: app.handler
+       Policies:
+         - SSMParameterReadPolicy: { ParameterName: saes/db/* }   # leer datos de la BD
+       Events:
+         RegistrarAlumno: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/alumnos, Method: POST } }
+         ConsultarAlumno: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/alumnos/{boleta}, Method: GET } }
    ```
-2. **Variables de entorno:** copiar `.env.example` a `.env` y llenar valores (están en Parameter Store `/saes/*`). `.env` **nunca** se sube.
-3. **Backend (Lambdas)**
-   ```bash
-   cd infrastructure
-   sam validate --lint
-   sam build
-   sam local invoke HealthFunction         # requiere Docker
-   ```
-   TODO (stack por definir): instalar dependencias / correr pruebas de cada servicio.
-4. **Base de datos:** conectar a MariaDB (ver docs/aws-setup.md) y aplicar `database/*.sql` en orden numérico.
-   TODO (stack por definir): herramienta de migraciones.
-5. **Frontend (SPA)**
-   TODO (stack por definir): `<instalar dependencias>` / `<arrancar en local>` / URL local.
+3. **Seguridad:** API Gateway ya rechaza peticiones sin token válido de Cognito. Tu Lambda revisa el rol con el claim `cognito:groups` contra el `x-roles` de tu contrato y responde `403` si no coincide.
+4. Una ruta pública (sin login) lleva `Auth: { Authorizer: NONE }` en sus `Properties`; úsalo solo si tu contrato lo indica.
 
-## Cómo trabajar y actualizar tu módulo
+## Flujo de trabajo
+
+```
+rama gc-N/tarea → programar → sam build + sam local → commit/push → Pull Request
+   → GitHub Actions valida y compila (✔ obligatorio) → revisión del líder → merge a main
+   → GitHub Actions despliega saes-dev → la Lambda se actualiza → visible en <ApiUrl>/api/v1/...
+```
 
 1. **Rama por tarea**, siempre desde `main` actualizado:
    ```bash
    git checkout main && git pull origin main
-   git checkout -b gc-2/alta-alumno         # gc-<n>/<tarea>
+   git checkout -b gc-2/registrar-alumno      # gc-<n>/<tarea>
    ```
-2. **Dónde va tu código**
-   - Lambdas: `services/gc-<n>-<nombre>/` (ej. `services/gc-2-alumnos/`).
-   - Recursos AWS: agrégalos en `infrastructure/template.yaml` con prefijo `Gc<n>` (ej. `Gc2AltaAlumnoFunction`, `Gc5InscripcionesQueue`) para no chocar con otros módulos.
-   - SQL: `database/NNN_descripcion.sql` (ej. `003_crear_alumnos.sql`). **Nunca edites un script ya aplicado**; crea uno nuevo.
-3. **Prueba local** antes de subir: `sam validate --lint && sam build` (y `sam local invoke` si aplica).
-4. **Sube y abre Pull Request**
+2. **Programa** en tu carpeta respetando tu contrato. **Solo tocas tu carpeta y tu sección del template.**
+3. **Prueba local:** `sam build --use-container && sam local start-api`.
+4. **Sube y abre Pull Request** hacia `main`:
    ```bash
-   git add <archivos> && git commit -m "GC-2: alta de alumno"
-   git push -u origin gc-2/alta-alumno
+   git add <archivos> && git commit -m "GC-2: registrar alumno"
+   git push -u origin gc-2/registrar-alumno
    ```
-   Abre el PR hacia `main`; GitHub Actions valida el template. Necesita **1 revisión** de otro integrante. Mueve la tarjeta en Miro.
-5. **Antes del merge** trae lo último de `main` y resuelve conflictos (casi siempre en `template.yaml`):
-   ```bash
-   git pull origin main
-   ```
-6. **Despliegue:** al hacer merge a `main`, GitHub Actions despliega solo al stack `saes-dev`. **Nadie hace `sam deploy` manual.**
-7. **Reglas de costo ($0):** no crear recursos a mano en la consola (salvo lo de docs/aws-setup.md), nada de NAT Gateway / VPC endpoints / instancias grandes, y detener RDS al terminar el día.
+5. **GitHub Actions** valida el template y compila todas las Lambdas. Si sale ❌, se corrige antes de seguir.
+6. **Revisión:** el líder (u otro integrante) aprueba. Mueve la tarjeta en Miro.
+7. **Antes del merge:** `git pull origin main` y resuelve conflictos (casi siempre en `template.yaml`).
+8. **Merge → despliegue automático** al stack `saes-dev` (2–5 min). Resultado en la pestaña **Actions**; el líder revisa los logs en CloudWatch (`/aws/lambda/saes-dev-Gc<n>…`).
+
+**Reglas:**
+- Nadie hace `sam deploy` manual ni edita Lambdas en la consola (el siguiente despliegue lo borraría).
+- **Cambiar un contrato va primero**: PR al JSON de `docs/contratos/`, aprobado por el GC dueño, y después el código.
+- Un PR que rompe el template rompe el despliegue de **todos**: PRs chicos y frecuentes.
+- SQL: `database/NNN_descripcion.sql`; **nunca edites un script ya aplicado**, crea uno nuevo.
+- Costo $0: no crear recursos a mano en la consola; nada de NAT Gateway, VPC endpoints ni instancias grandes; detener RDS al terminar.
+
+**Para el admin del repo (una vez):** Settings → Branches → regla para `main`: *Require a pull request* (1 aprobación) + *Require status checks* (`validate`). Así nadie sube directo a `main`.
