@@ -2,8 +2,12 @@
   "name": "gc-6-evaluacion",
   "version": "1.0.0",
   "private": true,
-  "description": "GC-6 Evaluación y calificaciones: Lambdas de EvaluacionesService, CalificacionesService y ResultadosService",
+  "description": "GC-6 Evaluación y calificaciones: una Lambda (EvaluacionesService, CalificacionesService y ResultadosService)",
   "type": "module",
+  "files": [
+    "src/",
+    "contrato/"
+  ],
   "engines": {
     "node": ">=22"
   },
