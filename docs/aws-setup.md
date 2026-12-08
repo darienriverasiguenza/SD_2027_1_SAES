@@ -16,11 +16,12 @@ Objetivo: **$0 de gasto**. Todo usa el *Free plan* de AWS (cuentas nuevas desde 
 | Parameter Store | `/saes/db/host`, `/saes/db/user` (String) · `/saes/db/password` (SecureString) |
 | Endpoint BD | `saes-db.cpywao0qw5xh.us-east-2.rds.amazonaws.com:3306` · usuario `admin` |
 | Security group | `default` (sg-0123145c2be5248e4) con 3306 abierto a 0.0.0.0/0 |
-| Rol de despliegue GitHub | `arn:aws:iam::022444446525:role/saes-github-deploy` (stack `saes-bootstrap`) |
-| Stack `saes-dev` (al hacer merge) | Cognito `saes-usuarios` (grupos Alumno/Docente/Administrador, tier Lite) + API Gateway HTTP `/api/v1` con authorizer JWT. Las Lambdas las agrega cada equipo. |
+| Rol de despliegue GitHub | `arn:aws:iam::022444446525:role/saes-github-deploy` (stack `saes-bootstrap`, solo acepta `repo:darienriverasiguenza@325501406/SD_2027_1_SAES@1471216071:ref:refs/heads/main`) |
+| Stack `saes-dev` (desplegado) | Cognito `saes-usuarios` (grupos Alumno/Docente/Administrador, tier Lite) + API Gateway HTTP `/api/v1` con authorizer JWT. Las Lambdas las agrega cada equipo. |
+| Outputs de `saes-dev` | `ApiUrl` = `https://nplor7qpr0.execute-api.us-east-2.amazonaws.com` (rutas en `/api/v1/...`) · `UserPoolId` = `us-east-2_QcGDAg3Gt` · `UserPoolClientId` = `6kontcrj746sk0ms7kgas9kp8j` |
 | Acceso AWS | Solo **líderes de cada GC** (settings.aws.com → Equipo) + la propietaria |
 
-Pendiente: merge del PR (crea `saes-dev`) · protección de `main` (dueño del repo) · borrar el grupo de parámetros `saes-mariadb` (no se usa).
+Pendiente: protección de `main` (dueño del repo) · borrar el grupo de parámetros `saes-mariadb` (no se usa).
 
 **Encender/apagar la BD:** RDS → Bases de datos → `saes-db` → Acciones → *Iniciar* / *Detener temporalmente*. AWS la vuelve a encender sola a los 7 días.
 
