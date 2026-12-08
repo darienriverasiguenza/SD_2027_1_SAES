@@ -1,0 +1,814 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "GC-2 · Gestión de alumnos",
+    "version": "1.0.0",
+    "description": "Registro, consulta y actualización de alumnos, expediente y situación administrativa.\nKardex y materias reprobadas/no cursadas se consultan en GC-7.\n"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "cognito": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Alumnos"
+    },
+    {
+      "name": "Expediente"
+    },
+    {
+      "name": "Situación"
+    }
+  ],
+  "paths": {
+    "/alumnos": {
+      "post": {
+        "tags": [
+          "Alumnos"
+        ],
+        "operationId": "registrarAlumno",
+        "summary": "Registrar alumno",
+        "description": "Genera la boleta, crea el alumno en situación `REGULAR`, su expediente y el primer\nregistro del historial. `curp` y `correo` son únicos.\n",
+        "x-roles": [
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlumnoNuevo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Alumno registrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlumnoRegistrado"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "description": "`ALUMNO_DUPLICADO` (CURP ya registrada) o `CORREO_DUPLICADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Alumnos"
+        ],
+        "operationId": "consultarAlumnos",
+        "summary": "Buscar alumnos por boleta, CURP o nombre",
+        "x-roles": [
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "name": "criterio",
+            "in": "query",
+            "required": true,
+            "description": "Boleta, CURP o nombre (búsqueda parcial por nombre).",
+            "schema": {
+              "type": "string",
+              "minLength": 2
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de coincidencias (vacía si no hay).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AlumnoResumen"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        }
+      }
+    },
+    "/alumnos/{boleta}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Boleta"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Alumnos"
+        ],
+        "operationId": "consultarAlumno",
+        "summary": "Consultar alumno con su situación e historial",
+        "description": "El alumno solo puede consultar su propia boleta. GC-5 lo usa antes de inscribir.",
+        "x-roles": [
+          "Administrador",
+          "Alumno",
+          "Servicio GC-5"
+        ],
+        "responses": {
+          "200": {
+            "description": "Ficha del alumno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alumno"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO` (no existe o no es su propio perfil).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Alumnos"
+        ],
+        "operationId": "actualizarAlumno",
+        "summary": "Actualizar datos del alumno",
+        "description": "- **Alumno**: solo `correo`, `telefono` y `domicilio` (cuerpo `ContactoAlumno`).\n- **Administrador**: datos personales y documentos del expediente (cuerpo `AlumnoEdicion`).\nEnviar un campo no permitido para el rol responde 400. El PUT solo relaciona\ndocumentos ya subidos (`documentoId`).\n",
+        "x-roles": [
+          "Alumno",
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ContactoAlumno"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AlumnoEdicion"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Alumno actualizado (el alumno recibe solo sus datos de contacto).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alumno"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/alumnos/{boleta}/expediente": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Boleta"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Expediente"
+        ],
+        "operationId": "consultarExpediente",
+        "summary": "Expediente con documentos, faltantes y calificaciones",
+        "description": "Integra las calificaciones de GC-6 (`GET /alumnos/{boleta}/calificaciones`); si GC-6 responde 404 se regresa `calificaciones = []`.",
+        "x-roles": [
+          "Administrador"
+        ],
+        "responses": {
+          "200": {
+            "description": "Expediente del alumno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expediente"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/alumnos/{boleta}/situacion": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Boleta"
+        }
+      ],
+      "patch": {
+        "tags": [
+          "Situación"
+        ],
+        "operationId": "actualizarSituacion",
+        "summary": "Cambiar la situación administrativa",
+        "description": "Actualiza la situación y agrega el cambio al historial en una sola transacción.",
+        "x-roles": [
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "situacionNueva",
+                  "motivo"
+                ],
+                "properties": {
+                  "situacionNueva": {
+                    "$ref": "#/components/schemas/Situacion"
+                  },
+                  "motivo": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Situación actualizada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CambioSituacion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`DATOS_INVALIDOS` o `CAMBIO_NO_PERMITIDO` (ej. desde `BAJA_DEFINITIVA`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "cognito": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Access Token emitido por el User Pool de Amazon Cognito (ver GC-1), vigencia 30 min.\nAPI Gateway valida firma, `exp`, `iss`, `token_use = access` y `client_id`.\nLas llamadas entre servicios usan un App Client M2M (client credentials) del mismo User Pool.\n"
+      }
+    },
+    "schemas": {
+      "Situacion": {
+        "type": "string",
+        "enum": [
+          "REGULAR",
+          "IRREGULAR",
+          "BAJA_TEMPORAL",
+          "BAJA_DEFINITIVA",
+          "EGRESADO"
+        ]
+      },
+      "Domicilio": {
+        "type": "object",
+        "required": [
+          "calle",
+          "numeroExterior",
+          "colonia",
+          "codigoPostal",
+          "municipioAlcaldia",
+          "entidad"
+        ],
+        "properties": {
+          "calle": {
+            "type": "string"
+          },
+          "numeroExterior": {
+            "type": "string"
+          },
+          "numeroInterior": {
+            "type": "string",
+            "nullable": true
+          },
+          "colonia": {
+            "type": "string"
+          },
+          "codigoPostal": {
+            "type": "string",
+            "pattern": "^\\d{5}$"
+          },
+          "municipioAlcaldia": {
+            "type": "string"
+          },
+          "entidad": {
+            "type": "string"
+          }
+        }
+      },
+      "DatosPersonales": {
+        "type": "object",
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "primerApellido": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "segundoApellido": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true
+          },
+          "curp": {
+            "type": "string",
+            "pattern": "^[A-Z]{4}\\d{6}[HM][A-Z]{5}[A-Z0-9]\\d$"
+          },
+          "fechaNacimiento": {
+            "type": "string",
+            "format": "date"
+          },
+          "correo": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      },
+      "AlumnoNuevo": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DatosPersonales"
+          },
+          {
+            "type": "object",
+            "required": [
+              "nombre",
+              "primerApellido",
+              "curp",
+              "fechaNacimiento",
+              "correo"
+            ]
+          }
+        ]
+      },
+      "AlumnoRegistrado": {
+        "type": "object",
+        "required": [
+          "id",
+          "boleta",
+          "situacionActual",
+          "fechaRegistro"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "boleta": {
+            "$ref": "#/components/schemas/Boleta"
+          },
+          "situacionActual": {
+            "$ref": "#/components/schemas/Situacion"
+          },
+          "fechaRegistro": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AlumnoResumen": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "boleta": {
+            "$ref": "#/components/schemas/Boleta"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "primerApellido": {
+            "type": "string"
+          },
+          "segundoApellido": {
+            "type": "string",
+            "nullable": true
+          },
+          "curp": {
+            "type": "string"
+          },
+          "situacionActual": {
+            "$ref": "#/components/schemas/Situacion"
+          }
+        }
+      },
+      "HistorialSituacion": {
+        "type": "object",
+        "properties": {
+          "situacionAnterior": {
+            "type": "string",
+            "nullable": true,
+            "description": "null en el primer registro del historial.",
+            "enum": [
+              "REGULAR",
+              "IRREGULAR",
+              "BAJA_TEMPORAL",
+              "BAJA_DEFINITIVA",
+              "EGRESADO",
+              null
+            ]
+          },
+          "situacionNueva": {
+            "$ref": "#/components/schemas/Situacion"
+          },
+          "motivo": {
+            "type": "string"
+          },
+          "fechaCambio": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cambiadoPor": {
+            "type": "string",
+            "description": "username de quien hizo el cambio"
+          }
+        }
+      },
+      "Alumno": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AlumnoResumen"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "fechaNacimiento": {
+                "type": "string",
+                "format": "date"
+              },
+              "correo": {
+                "type": "string",
+                "format": "email"
+              },
+              "telefono": {
+                "type": "string",
+                "pattern": "^\\d{10}$",
+                "nullable": true
+              },
+              "domicilio": {
+                "$ref": "#/components/schemas/Domicilio"
+              },
+              "fechaRegistro": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "historialSituacion": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/HistorialSituacion"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ContactoAlumno": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "correo": {
+            "type": "string",
+            "format": "email"
+          },
+          "telefono": {
+            "type": "string",
+            "pattern": "^\\d{10}$"
+          },
+          "domicilio": {
+            "$ref": "#/components/schemas/Domicilio"
+          }
+        }
+      },
+      "Documento": {
+        "type": "object",
+        "required": [
+          "documentoId",
+          "tipoDocumento"
+        ],
+        "properties": {
+          "documentoId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tipoDocumento": {
+            "type": "string",
+            "enum": [
+              "ACTA_NACIMIENTO",
+              "CURP",
+              "CERTIFICADO_BACHILLERATO",
+              "COMPROBANTE_DOMICILIO",
+              "FOTOGRAFIA"
+            ]
+          }
+        }
+      },
+      "AlumnoEdicion": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DatosPersonales"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "telefono": {
+                "type": "string",
+                "pattern": "^\\d{10}$"
+              },
+              "domicilio": {
+                "$ref": "#/components/schemas/Domicilio"
+              },
+              "expediente": {
+                "type": "object",
+                "properties": {
+                  "documentos": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Documento"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Expediente": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "boleta": {
+            "$ref": "#/components/schemas/Boleta"
+          },
+          "situacionActual": {
+            "$ref": "#/components/schemas/Situacion"
+          },
+          "documentos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Documento"
+            }
+          },
+          "documentosFaltantes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expedienteCompleto": {
+            "type": "boolean"
+          },
+          "calificaciones": {
+            "type": "array",
+            "description": "Esquema definido por GC-6 (`CalificacionMateria`).",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "CambioSituacion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "boleta": {
+            "$ref": "#/components/schemas/Boleta"
+          },
+          "situacionAnterior": {
+            "$ref": "#/components/schemas/Situacion"
+          },
+          "situacionActual": {
+            "$ref": "#/components/schemas/Situacion"
+          },
+          "motivo": {
+            "type": "string"
+          },
+          "fechaCambio": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cambiadoPor": {
+            "type": "string"
+          },
+          "historial": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistorialSituacion"
+            }
+          }
+        }
+      },
+      "Boleta": {
+        "type": "string",
+        "pattern": "^\\d{10}$",
+        "example": "2027630001"
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "codigo",
+          "mensaje",
+          "campos"
+        ],
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "description": "Código estable para el frontend (ej. DATOS_INVALIDOS).",
+            "example": "DATOS_INVALIDOS"
+          },
+          "mensaje": {
+            "type": "string",
+            "example": "Hay campos con errores."
+          },
+          "campos": {
+            "type": "array",
+            "description": "Campos con error; vacío si el error no es de un campo.",
+            "items": {
+              "type": "object",
+              "required": [
+                "campo",
+                "mensaje"
+              ],
+              "properties": {
+                "campo": {
+                  "type": "string",
+                  "example": "curp"
+                },
+                "mensaje": {
+                  "type": "string",
+                  "example": "La CURP no tiene un formato válido."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "NoAutenticado": {
+        "description": "Token ausente, vencido o inválido.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "SinPermiso": {
+        "description": "El grupo de Cognito no está permitido para la operación (`SIN_PERMISO`).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "DatosInvalidos": {
+        "description": "Datos incompletos o inválidos (`DATOS_INVALIDOS` u otro código del GC).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "Boleta": {
+        "name": "boleta",
+        "in": "path",
+        "required": true,
+        "description": "Número de boleta del alumno (username en Cognito).",
+        "schema": {
+          "$ref": "#/components/schemas/Boleta"
+        }
+      }
+    }
+  }
+}

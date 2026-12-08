@@ -1,0 +1,212 @@
+@startuml
+!include ../estilo-secuencia.iuml
+
+title GC-5: Inscripciones y reinscripciones\n<size:11>Diagrama de secuencia · SAES · contrato /api/v1</size>
+
+actor "Alumno" as ALU
+actor "Administrador" as ADM
+participant "Portal web\n(SPA)" as WEB
+participant "GC-6 Evaluación\n(CalificacionesService)" as G6
+participant "Amazon API Gateway\n(authorizer Cognito)" as API
+participant "ElegibilidadService\n<size:9>Lambda GC-5</size>" as ELE
+participant "InscripcionesService\n<size:9>Lambda GC-5</size>" as INS
+participant "ReinscripcionesService\n<size:9>Lambda GC-5</size>" as REI
+participant "MovimientosService\n<size:9>Lambda GC-5</size>" as MOV
+participant "GC-2\nAlumnos" as G2
+participant "GC-4\nOferta académica" as G4
+participant "GC-7\nTrayectoria" as G7
+participant "GC-10\nPeriodos" as G10
+database "Amazon RDS\n(esquema gc5)" as DB
+
+!include ../leyenda-secuencia.iuml
+
+== 1. Consultar elegibilidad · GET /api/v1/inscripciones/elegibilidad ==
+
+ALU -> WEB : Entrar a inscripción o reinscripción
+WEB -> API : GET /api/v1/inscripciones/elegibilidad?boleta&tipoProceso
+API -> ELE : consultarElegibilidad(boleta, tipoProceso)
+ELE -> G2 : GET /api/v1/alumnos/{boleta} (token M2M)
+alt El alumno no existe
+    G2 --> ELE : 404
+    ELE --> WEB : 404 ALUMNO_NO_ENCONTRADO
+else Existe
+    G2 --> ELE : 200 Alumno {situacionActual}
+    ELE -> G10 : GET /api/v1/periodos (token M2M)
+    G10 --> ELE : periodo vigente
+    ELE -> G7 : GET /api/v1/alumnos/{boleta}/situacion-academica (token M2M)
+    G7 --> ELE : estatus académico
+    opt tipoProceso = REINSCRIPCION
+        ELE -> DB : Consultar cita de reinscripción
+    end
+    ELE -> ELE : Evaluar periodo, situación, estatus y cita
+    ELE --> WEB : 200 {esElegible, motivo}
+end
+WEB --> ALU : Habilitar la selección o mostrar el motivo
+
+== 2. Validar la selección · POST /api/v1/inscripciones/validacion ==
+
+ALU -> WEB : Elegir materias y grupos
+WEB -> API : POST /api/v1/inscripciones/validacion\n{boleta, periodo, tipoOperacion, grupos[]}
+API -> ELE : validarSeleccion(cuerpo)
+ELE -> G4 : GET /api/v1/grupos y GET /api/v1/horarios (token M2M)
+G4 --> ELE : grupos, cupos y sesiones
+ELE -> G7 : GET /api/v1/alumnos/{boleta}/historial y /avance (token M2M)
+G7 --> ELE : materias aprobadas y créditos
+loop Por cada regla
+    ELE -> ELE : Cupo, traslape de horario,\nprerrequisitos y límite de créditos
+end
+ELE --> WEB : 200 ResultadoValidacion {valido, mensaje, errores[]}
+WEB --> ALU : Mostrar el resultado de la validación
+
+== 3. Inscribirse · POST /api/v1/inscripciones ==
+
+ALU -> WEB : Confirmar inscripción
+WEB -> API : POST /api/v1/inscripciones\n{boleta, periodo, grupos[]}
+API -> INS : realizarInscripcion(cuerpo: SolicitudCarga)
+INS -> ELE : validarSeleccion(boleta, periodo, INSCRIPCION, grupos)
+alt valido = false
+    INS --> WEB : 409 VALIDACION_FALLIDA (motivos en campos)
+else valido = true
+    loop Por cada grupo
+        INS -> G4 : PATCH /api/v1/grupos/{id}/cupo {DESCONTAR, 1} (token M2M)
+    end
+    alt Todos los grupos con cupo
+        G4 --> INS : 200
+        INS -> DB : Crear Inscripcion (ACTIVA) por grupo
+        INS --> WEB : 201 Registro {folio, estado}
+    else Algún grupo sin cupo
+        G4 --> INS : 409 SIN_CUPO
+        INS -> G4 : PATCH /api/v1/grupos/{id}/cupo {DEVOLVER, 1}\n(los ya descontados)
+        INS --> WEB : 409 SIN_CUPO
+    end
+end
+WEB --> ALU : Mostrar la inscripción o elegir otro grupo
+
+== 4. Reinscribirse · POST /api/v1/reinscripciones ==
+
+ALU -> WEB : Confirmar reinscripción
+WEB -> API : POST /api/v1/reinscripciones\n{boleta, periodo, grupos[]}
+API -> REI : realizarReinscripcion(cuerpo: SolicitudCarga)
+REI -> ELE : validarSeleccion(boleta, periodo, REINSCRIPCION, grupos)
+alt valido = false
+    REI --> WEB : 409 VALIDACION_FALLIDA
+else valido = true
+    loop Por cada grupo
+        REI -> G4 : PATCH /api/v1/grupos/{id}/cupo {DESCONTAR, 1} (token M2M)
+    end
+    alt Todos los grupos con cupo
+        G4 --> REI : 200
+        REI -> DB : Crear Reinscripcion (CONFIRMADA), detalle e inscripciones;\nmarcar la cita como UTILIZADA
+        REI --> WEB : 201 Registro {folio, estado}
+    else Algún grupo sin cupo
+        G4 --> REI : 409 SIN_CUPO
+        REI -> G4 : PATCH /api/v1/grupos/{id}/cupo {DEVOLVER, 1}\n(los ya descontados)
+        REI --> WEB : 409 SIN_CUPO
+    end
+end
+WEB --> ALU : Mostrar la reinscripción o elegir otro grupo
+
+== 5. Descargar comprobante · GET /api/v1/reinscripciones/{id}/comprobante ==
+
+ALU -> WEB : Descargar comprobante
+WEB -> API : GET /api/v1/reinscripciones/{id}/comprobante?boleta
+API -> REI : descargarComprobante(id, boleta)
+REI -> DB : Consultar reinscripción y detalle (folio)
+alt No existe
+    REI --> WEB : 404 REINSCRIPCION_NO_ENCONTRADA
+else No pertenece al alumno
+    REI --> WEB : 403 SIN_PERMISO
+else Existe y es del alumno
+    REI -> REI : Generar PDF con código QR
+    REI --> WEB : 200 application/pdf
+end
+WEB --> ALU : Descargar el PDF o mostrar el error
+
+== 6. Solicitar alta, cambio o baja · POST /api/v1/movimientos-academicos ==
+
+ALU -> WEB : Solicitar un movimiento
+WEB -> API : POST /api/v1/movimientos-academicos\n{boleta, tipo, datos}
+API -> MOV : registrarMovimiento(cuerpo: MovimientoNuevo)
+alt Datos incompletos para el tipo
+    MOV --> WEB : 400 DATOS_INVALIDOS
+else tipo = ALTA o CAMBIO
+    MOV -> ELE : validarSeleccion(boleta, periodo, INSCRIPCION, [idGrupo])
+    alt valido = false
+        MOV --> WEB : 409 VALIDACION_FALLIDA
+    else valido = true
+        MOV -> G4 : PATCH /api/v1/grupos/{id}/cupo {DESCONTAR, 1}\n(id = grupo nuevo; token M2M)
+        alt Sin cupo
+            G4 --> MOV : 409
+            MOV --> WEB : 409 SIN_CUPO
+        else Cupo apartado
+            G4 --> MOV : 200
+            opt tipo = CAMBIO
+                MOV -> G4 : PATCH /api/v1/grupos/{id}/cupo {DEVOLVER, 1}\n(id = grupo anterior)
+            end
+            MOV -> DB : Crear o actualizar Inscripcion; movimiento APLICADA; bitácora
+            MOV --> WEB : 201 Registro {folio, estado: APLICADA}
+        end
+    end
+else tipo = BAJA
+    MOV -> DB : Crear movimiento PENDIENTE; bitácora
+    MOV --> WEB : 201 Registro {folio, estado: PENDIENTE}
+end
+WEB --> ALU : Mostrar el movimiento
+
+== 7. Resolver una baja · PATCH /api/v1/movimientos-academicos/{id}/estado ==
+
+ADM -> WEB : Autorizar o rechazar la baja
+WEB -> API : PATCH /api/v1/movimientos-academicos/{id}/estado\n{decision, observaciones}
+API -> MOV : resolverMovimiento(id, cuerpo)
+MOV -> DB : Consultar el movimiento (folio)
+alt No existe
+    MOV --> WEB : 404 MOVIMIENTO_NO_ENCONTRADO
+else No está PENDIENTE
+    MOV --> WEB : 409 MOVIMIENTO_NO_PENDIENTE
+else decision = AUTORIZADA
+    MOV -> DB : Inscripcion → BAJA; movimiento → APLICADA
+    MOV -> G4 : PATCH /api/v1/grupos/{id}/cupo {DEVOLVER, 1} (token M2M)
+    MOV -> DB : Registrar en bitácora (anterior, nuevo, responsable)
+    MOV --> WEB : 200 Registro {folio, estado: APLICADA}
+else decision = RECHAZADA
+    MOV -> DB : Movimiento → RECHAZADA; bitácora
+    MOV --> WEB : 200 Registro {folio, estado: RECHAZADA}
+end
+WEB --> ADM : Mostrar la resolución
+
+== 8. Consultas · GET /api/v1/inscripciones y /api/v1/movimientos-academicos ==
+
+ALU -> WEB : Consultar mis inscripciones
+WEB -> API : GET /api/v1/inscripciones?boleta&periodo
+API -> INS : consultarInscripciones(boleta, idGrupo: null, periodo)
+INS -> DB : Consultar inscripciones del alumno
+INS --> WEB : 200 List<Inscripcion>
+ALU -> WEB : Abrir una inscripción
+WEB -> API : GET /api/v1/inscripciones/{id}
+API -> INS : consultarInscripcion(id)
+alt No existe o no es del alumno
+    INS --> WEB : 404 INSCRIPCION_NO_ENCONTRADA
+else Existe
+    INS --> WEB : 200 Inscripcion
+end
+
+G6 -> API : GET /api/v1/inscripciones?idGrupo&periodo (token M2M)
+API -> INS : consultarInscripciones(boleta: null, idGrupo, periodo)
+INS -> DB : Consultar inscritos del grupo
+INS --> G6 : 200 List<Inscripcion> [{boleta, nombreAlumno, ...}]
+
+ADM -> WEB : Consultar la bitácora de movimientos
+WEB -> API : GET /api/v1/movimientos-academicos?boleta&tipo&estado
+API -> MOV : consultarMovimientos(boleta, tipo, estado)
+MOV -> DB : Consultar bitácora, detalle y responsable
+MOV --> WEB : 200 List<BitacoraMovimiento>
+ADM -> WEB : Abrir un movimiento
+WEB -> API : GET /api/v1/movimientos-academicos/{id}
+API -> MOV : consultarMovimiento(id)
+alt No existe
+    MOV --> WEB : 404 MOVIMIENTO_NO_ENCONTRADO
+else Existe
+    MOV --> WEB : 200 BitacoraMovimiento
+end
+WEB --> ADM : Mostrar la información
+@enduml

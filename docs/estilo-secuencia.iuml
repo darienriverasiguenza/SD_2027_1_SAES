@@ -1,0 +1,35 @@
+' Estilo común para todos los diagramas de secuencia del SAES.
+' Uso: !include ../estilo-secuencia.iuml  (justo después de @startuml)
+
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Helvetica
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+skinparam MaxMessageSize 320
+skinparam ParticipantPadding 12
+skinparam BoxPadding 8
+
+skinparam ParticipantBackgroundColor #DAE8FC
+skinparam ParticipantBorderColor #6C8EBF
+skinparam BoundaryBackgroundColor #DAE8FC
+skinparam BoundaryBorderColor #6C8EBF
+skinparam ControlBackgroundColor #DAE8FC
+skinparam ControlBorderColor #6C8EBF
+skinparam DatabaseBackgroundColor #D5E8D4
+skinparam DatabaseBorderColor #82B366
+skinparam ActorBackgroundColor #FFF2CC
+skinparam ActorBorderColor #666666
+
+skinparam SequenceGroupBorderColor #7A7A7A
+skinparam SequenceDividerBackgroundColor #EEF1F5
+skinparam SequenceDividerBorderColor #9AA5B4
+skinparam NoteBackgroundColor #FFFBE6
+skinparam NoteBorderColor #D6B656
+skinparam LegendBackgroundColor #FFFBE6
+skinparam LegendBorderColor #D6B656
+skinparam LegendFontSize 10
+
+autonumber
+hide footbox

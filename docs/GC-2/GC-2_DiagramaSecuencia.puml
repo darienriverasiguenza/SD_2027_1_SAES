@@ -1,0 +1,138 @@
+@startuml
+!include ../estilo-secuencia.iuml
+
+title GC-2: Gestión de alumnos\n<size:11>Diagrama de secuencia · SAES · contrato /api/v1</size>
+
+actor "Administrador" as ADM
+actor "Alumno" as ALU
+participant "Portal web\n(SPA)" as WEB
+participant "GC-5 Inscripciones\n(ElegibilidadService)" as G5
+participant "Amazon API Gateway\n(authorizer Cognito)" as API
+participant "AlumnosService\n<size:9>Lambda GC-2</size>" as ALS
+participant "ExpedienteService\n<size:9>Lambda GC-2</size>" as EXP
+participant "SituacionService\n<size:9>Lambda GC-2</size>" as SIT
+participant "GC-6 Evaluación\n(ResultadosService)" as G6
+database "Amazon RDS\n(esquema gc2)" as DB
+
+!include ../leyenda-secuencia.iuml
+
+== 1. Registrar alumno · POST /api/v1/alumnos ==
+
+ADM -> WEB : Capturar los datos del alumno
+WEB -> API : POST /api/v1/alumnos\n{nombre, primerApellido, segundoApellido, curp, fechaNacimiento, correo}
+API -> ALS : registrarAlumno(cuerpo: AlumnoNuevo)
+ALS -> ALS : Validar obligatorios, CURP, fecha y correo
+alt Datos incompletos o inválidos
+    ALS --> WEB : 400 DATOS_INVALIDOS
+else Datos válidos
+    ALS -> DB : Buscar por curp y correo
+    DB --> ALS : 0 filas o coincidencia
+    alt CURP ya registrada
+        ALS --> WEB : 409 ALUMNO_DUPLICADO
+    else Correo ya registrado
+        ALS --> WEB : 409 CORREO_DUPLICADO
+    else Sin coincidencias
+        ALS -> ALS : Generar número de boleta
+        ALS -> DB : Insertar alumno (REGULAR), expediente\ny primer registro del historial
+        ALS --> WEB : 201 AlumnoRegistrado {id, boleta, situacionActual, fechaRegistro}
+    end
+end
+WEB --> ADM : Mostrar la boleta o los errores
+
+== 2. Buscar alumnos · GET /api/v1/alumnos ==
+
+ADM -> WEB : Buscar por boleta, CURP o nombre
+WEB -> API : GET /api/v1/alumnos?criterio=
+API -> ALS : consultarAlumnos(criterio)
+ALS -> DB : Consultar por criterio
+DB --> ALS : 0 o más filas
+ALS --> WEB : 200 List<AlumnoResumen> ([] si no hay coincidencias)
+WEB --> ADM : Mostrar la lista
+
+== 3. Consultar alumno · GET /api/v1/alumnos/{boleta} ==
+
+alt El alumno consulta «Mi situación»
+    ALU -> WEB : Abrir «Mi situación»
+else El administrador consulta un alumno
+    ADM -> WEB : Seleccionar un alumno
+end
+WEB -> API : GET /api/v1/alumnos/{boleta}
+API -> ALS : consultarAlumno(boleta)
+ALS -> DB : Consultar alumno e historial\n(rol Alumno: la boleta debe ser la del token)
+alt No existe o no es su propio perfil
+    ALS --> WEB : 404 ALUMNO_NO_ENCONTRADO
+else Existe
+    ALS --> WEB : 200 Alumno {boleta, nombre, ..., situacionActual, historialSituacion[]}
+end
+note over WEB : Muestra la ficha o el error\na quien consultó
+
+== 4. Actualizar alumno · PUT /api/v1/alumnos/{boleta} ==
+
+alt El alumno actualiza su contacto
+    ALU -> WEB : Modificar correo, teléfono o domicilio
+    WEB -> API : PUT /api/v1/alumnos/{boleta}\nContactoAlumno {correo, telefono, domicilio}
+else El administrador actualiza datos y expediente
+    ADM -> WEB : Modificar datos y documentos
+    WEB -> API : PUT /api/v1/alumnos/{boleta}\nAlumnoEdicion {nombre, ..., domicilio, expediente{documentos[]}}
+end
+API -> ALS : actualizarAlumno(boleta, cuerpo)
+ALS -> DB : Buscar alumno (rol Alumno: boleta del token)
+alt No existe o no es su propio perfil
+    ALS --> WEB : 404 ALUMNO_NO_ENCONTRADO
+else Campo no permitido para el rol, formato inválido o correo de otro alumno
+    ALS --> WEB : 400 DATOS_INVALIDOS
+else Datos válidos
+    ALS -> DB : Actualizar solo los campos permitidos al rol
+    ALS --> WEB : 200 Alumno
+end
+note over WEB : Muestra el resultado\na quien hizo el cambio
+
+== 5. Consultar expediente · GET /api/v1/alumnos/{boleta}/expediente ==
+
+ADM -> WEB : Abrir el expediente del alumno
+WEB -> API : GET /api/v1/alumnos/{boleta}/expediente
+API -> EXP : consultarExpediente(boleta)
+EXP -> DB : Consultar alumno y documentos
+alt El alumno no existe
+    EXP --> WEB : 404 ALUMNO_NO_ENCONTRADO
+else Existe
+    EXP -> G6 : GET /api/v1/alumnos/{boleta}/calificaciones (token M2M)
+    G6 --> EXP : 200 List<CalificacionMateria> ([] si no hay publicadas)
+    EXP -> EXP : Calcular documentos faltantes y expediente completo
+    EXP --> WEB : 200 Expediente {documentos[], documentosFaltantes[],\nexpedienteCompleto, calificaciones[]}
+end
+WEB --> ADM : Mostrar documentos, faltantes y calificaciones
+
+== 6. Cambiar situación administrativa · PATCH /api/v1/alumnos/{boleta}/situacion ==
+
+ADM -> WEB : Elegir la nueva situación y el motivo
+WEB -> API : PATCH /api/v1/alumnos/{boleta}/situacion\n{situacionNueva, motivo}
+API -> SIT : actualizarSituacion(boleta, cuerpo)
+SIT -> DB : Consultar la situación actual
+alt El alumno no existe
+    SIT --> WEB : 404 ALUMNO_NO_ENCONTRADO
+else Falta el motivo o la situación no existe
+    SIT --> WEB : 400 DATOS_INVALIDOS
+else Cambio no permitido (desde BAJA_DEFINITIVA)
+    SIT --> WEB : 400 CAMBIO_NO_PERMITIDO
+else Cambio válido
+    SIT -> DB : Actualizar situación y agregar al historial\n(una sola transacción)
+    SIT --> WEB : 200 CambioSituacion {situacionAnterior, situacionActual, motivo, historial[]}
+end
+WEB --> ADM : Mostrar la nueva situación
+
+== 7. Consulta desde GC-5 antes de inscribir · GET /api/v1/alumnos/{boleta} ==
+
+G5 -> API : GET /api/v1/alumnos/{boleta} (token M2M)
+API -> ALS : consultarAlumno(boleta)
+ALS -> DB : Consultar alumno
+alt El alumno no existe
+    ALS --> G5 : 404 ALUMNO_NO_ENCONTRADO
+else Existe
+    ALS --> G5 : 200 Alumno {boleta, ..., situacionActual}
+end
+note right of G5
+  GC-5 decide con situacionActual
+  si el alumno puede inscribirse.
+end note
+@enduml

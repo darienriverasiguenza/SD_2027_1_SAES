@@ -1,0 +1,14 @@
+' Leyenda común de los diagramas de secuencia del SAES.
+' Uso: !include ../leyenda-secuencia.iuml  (después de declarar los participantes)
+
+legend top right
+  <b>Cómo leer</b>
+  Portal → API Gateway: método HTTP, ruta /api/v1 y {cuerpo JSON}
+  API Gateway → servicio: método del diagrama de clases
+  Servicio → otro GC: ruta del contrato con token M2M
+  Respuesta: código HTTP + DTO, o código HTTP + código de error
+  Las respuestas regresan al portal a través de API Gateway
+  Todas las peticiones llevan token de Cognito (ver GC-1):
+  token inválido o vencido → 401 · rol no permitido → 403
+  Todo error regresa {codigo, mensaje, campos}
+endlegend

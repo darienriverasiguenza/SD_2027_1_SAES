@@ -1,0 +1,115 @@
+@startuml
+!include ../estilo-secuencia.iuml
+
+title GC-3: Gestión de docentes\n<size:11>Diagrama de secuencia · SAES · contrato /api/v1</size>
+
+actor "Administrador" as ADM
+participant "Portal web\n(SPA)" as WEB
+participant "Amazon API Gateway\n(authorizer Cognito)" as API
+participant "DocentesService\n<size:9>Lambda GC-3</size>" as DOC
+participant "AsignacionesService\n<size:9>Lambda GC-3</size>" as ASG
+participant "GC-4 Oferta académica\n(GruposService · HorariosService)" as G4
+database "Amazon RDS\n(esquema gc3)" as DB
+
+!include ../leyenda-secuencia.iuml
+
+== 1. Consultar docentes · GET /api/v1/docentes ==
+
+ADM -> WEB : Abrir gestión de docentes
+WEB -> API : GET /api/v1/docentes?estatus=
+API -> DOC : consultarDocentes(estatus)
+DOC -> DB : Consultar docentes
+DB --> DOC : 0 o más filas
+DOC --> WEB : 200 List<Docente> [{idDocente, nombre, apellidos, correo, estatus}]
+WEB --> ADM : Mostrar docentes
+
+== 2. Consultar carga académica · GET /api/v1/docentes/{id}/carga-academica ==
+
+ADM -> WEB : Seleccionar un docente y el periodo
+WEB -> API : GET /api/v1/docentes/{id}/carga-academica?periodo=
+API -> DOC : consultarCargaAcademica(id, periodo)
+alt Periodo con formato inválido
+    DOC --> WEB : 400 DATOS_INVALIDOS
+else Periodo válido
+    DOC -> DB : Consultar docente y sus asignaciones del periodo
+    alt El docente no existe
+        DOC --> WEB : 404 DOCENTE_NO_ENCONTRADO
+    else Existe
+        DOC --> WEB : 200 CargaAcademica {idDocente, periodo, materias[{grupos[{horarios[]}]}]}
+    end
+end
+WEB --> ADM : Mostrar la carga académica
+
+== 3. Actualizar docente · PUT /api/v1/docentes/{id} ==
+
+ADM -> WEB : Modificar datos del docente
+WEB -> API : PUT /api/v1/docentes/{id}\n{nombre, apellidos, correo, estatus}
+API -> DOC : actualizarDocente(id, cuerpo: DocenteEdicion)
+DOC -> DOC : Validar datos
+alt Datos inválidos
+    DOC --> WEB : 400 DATOS_INVALIDOS
+else Datos válidos
+    DOC -> DB : Actualizar docente
+    alt El docente no existe
+        DOC --> WEB : 404 DOCENTE_NO_ENCONTRADO
+    else Actualizado
+        DOC --> WEB : 200 Confirmacion {idDocente, mensajeConfirmacion}
+    end
+end
+WEB --> ADM : Mostrar el resultado
+
+== 4. Asignar docente · POST /api/v1/asignaciones ==
+
+ADM -> WEB : Elegir docente, materia y grupo
+WEB -> API : POST /api/v1/asignaciones\n{idDocente, claveMateria, idGrupo}
+API -> ASG : asignarDocente(cuerpo: AsignacionDatos)
+ASG -> G4 : GET /api/v1/grupos?claveMateria= y GET /api/v1/horarios?grupoId= (token M2M)
+G4 --> ASG : 200 grupo y sus sesiones
+ASG -> DB : Consultar asignaciones del grupo y del docente
+alt Datos inválidos o el grupo no es de la materia
+    ASG --> WEB : 400 DATOS_INVALIDOS
+else El grupo ya tiene docente
+    ASG --> WEB : 409 ASIGNACION_DUPLICADA
+else El horario choca con otra asignación del docente
+    ASG --> WEB : 409 TRASLAPE_HORARIO
+else Sin conflictos
+    ASG -> DB : Registrar asignación
+    ASG --> WEB : 201 ConfirmacionAsignacion {idAsignacion, mensajeConfirmacion}
+end
+WEB --> ADM : Mostrar el resultado
+
+== 5. Buscar asignaciones · GET /api/v1/asignaciones ==
+
+ADM -> WEB : Filtrar por docente, materia o grupo
+WEB -> API : GET /api/v1/asignaciones?idDocente&claveMateria&idGrupo
+API -> ASG : consultarAsignaciones(idDocente, claveMateria, idGrupo)
+ASG -> DB : Consultar asignaciones
+ASG --> WEB : 200 List<Asignacion> [{idAsignacion, idDocente, claveMateria, idGrupo}]
+WEB --> ADM : Mostrar asignaciones
+
+== 6. Modificar asignación · GET y PUT /api/v1/asignaciones/{id} ==
+
+ADM -> WEB : Seleccionar una asignación
+WEB -> API : GET /api/v1/asignaciones/{id}
+API -> ASG : consultarAsignacion(id)
+ASG -> DB : Buscar asignación
+alt No existe
+    ASG --> WEB : 404 ASIGNACION_NO_ENCONTRADA
+else Existe
+    ASG --> WEB : 200 Asignacion
+    ADM -> WEB : Cambiar docente, materia o grupo
+    WEB -> API : PUT /api/v1/asignaciones/{id}\n{idDocente, claveMateria, idGrupo}
+    API -> ASG : actualizarAsignacion(id, cuerpo: AsignacionDatos)
+    ASG -> G4 : GET /api/v1/grupos y /api/v1/horarios (token M2M)
+    ASG -> DB : Consultar asignaciones del grupo y del docente
+    alt Datos inválidos
+        ASG --> WEB : 400 DATOS_INVALIDOS
+    else Grupo ocupado o traslape de horario
+        ASG --> WEB : 409 ASIGNACION_DUPLICADA o TRASLAPE_HORARIO
+    else Sin conflictos
+        ASG -> DB : Actualizar asignación
+        ASG --> WEB : 200 ConfirmacionAsignacion
+    end
+end
+WEB --> ADM : Mostrar el resultado
+@enduml

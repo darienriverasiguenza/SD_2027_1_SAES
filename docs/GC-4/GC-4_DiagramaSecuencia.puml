@@ -1,0 +1,158 @@
+@startuml
+!include ../estilo-secuencia.iuml
+
+title GC-4: Gestión de la oferta académica\n<size:11>Diagrama de secuencia · SAES · contrato /api/v1</size>
+
+actor "Administrador" as ADM
+participant "Portal web\n(SPA)" as WEB
+participant "GC-5 Inscripciones\n(InscripcionesService)" as G5
+participant "Amazon API Gateway\n(authorizer Cognito)" as API
+participant "MateriasService\n<size:9>Lambda GC-4</size>" as MAT
+participant "GruposService\n<size:9>Lambda GC-4</size>" as GRU
+participant "CuposService\n<size:9>Lambda GC-4</size>" as CUP
+participant "HorariosService\n<size:9>Lambda GC-4</size>" as HOR
+participant "OfertaService\n<size:9>Lambda GC-4</size>" as OFE
+database "Amazon RDS\n(esquema gc4)" as DB
+
+!include ../leyenda-secuencia.iuml
+
+== 1. Registrar materia · POST /api/v1/materias ==
+
+ADM -> WEB : Capturar clave, nombre y créditos
+WEB -> API : POST /api/v1/materias\n{clave, nombre, descripcion, creditos}
+API -> MAT : registrarMateria(cuerpo: Materia)
+MAT -> DB : Buscar materia por clave
+alt Datos inválidos
+    MAT --> WEB : 400 DATOS_INVALIDOS
+else La clave ya existe
+    MAT --> WEB : 409 MATERIA_DUPLICADA
+else Sin conflictos
+    MAT -> DB : Guardar materia
+    MAT --> WEB : 201 Materia
+end
+WEB --> ADM : Mostrar el resultado
+
+== 2. Consultar materias · GET /api/v1/materias y /api/v1/materias/{clave} ==
+
+ADM -> WEB : Abrir el catálogo
+WEB -> API : GET /api/v1/materias?periodo=
+API -> MAT : consultarMaterias(periodo)
+MAT -> DB : Consultar materias
+MAT --> WEB : 200 List<MateriaResumen> [{clave, nombre, creditos}]
+ADM -> WEB : Seleccionar una materia
+WEB -> API : GET /api/v1/materias/{clave}
+API -> MAT : consultarMateria(clave)
+MAT -> DB : Consultar la materia
+alt No existe
+    MAT --> WEB : 404 MATERIA_NO_ENCONTRADA
+else Existe
+    MAT --> WEB : 200 Materia {clave, nombre, descripcion, creditos}
+end
+WEB --> ADM : Mostrar la materia
+
+== 3. Consultar y registrar grupos · GET y POST /api/v1/grupos ==
+
+ADM -> WEB : Ver grupos de la materia
+WEB -> API : GET /api/v1/grupos?claveMateria=&periodo=
+API -> GRU : consultarGrupos(claveMateria, periodo)
+GRU -> DB : Buscar grupos
+GRU --> WEB : 200 List<Grupo> ([] si no hay grupos)
+opt Registrar un grupo
+    ADM -> WEB : Capturar datos del grupo
+    WEB -> API : POST /api/v1/grupos\n{claveMateria, claveGrupo, periodo, cupoTotal}
+    API -> GRU : registrarGrupo(cuerpo: GrupoNuevo)
+    GRU -> DB : Buscar materia y grupo en el periodo
+    alt Datos inválidos (cupoTotal <= 0)
+        GRU --> WEB : 400 DATOS_INVALIDOS
+    else La materia no existe
+        GRU --> WEB : 404 MATERIA_NO_ENCONTRADA
+    else El grupo ya existe en el periodo
+        GRU --> WEB : 409 GRUPO_DUPLICADO
+    else Sin conflictos
+        GRU -> DB : Guardar grupo (inscritos = 0)
+        GRU --> WEB : 201 Grupo
+    end
+end
+WEB --> ADM : Mostrar grupos o el resultado
+
+== 4. Consultar y asignar cupo · GET y PUT /api/v1/grupos/{id}/cupo ==
+
+ADM -> WEB : Seleccionar un grupo
+WEB -> API : GET /api/v1/grupos/{id}/cupo
+API -> CUP : consultarCupo(id)
+CUP -> DB : Consultar cupo del grupo
+alt El grupo no existe
+    CUP --> WEB : 404 GRUPO_NO_ENCONTRADO
+else Existe
+    CUP --> WEB : 200 Cupo {cupoTotal, inscritos, disponibles}
+end
+opt Cambiar el cupo total
+    ADM -> WEB : Capturar el nuevo cupo
+    WEB -> API : PUT /api/v1/grupos/{id}/cupo\n{cupoTotal}
+    API -> CUP : asignarCupo(id, cuerpo)
+    CUP -> DB : Consultar inscritos
+    alt cupoTotal <= 0 o menor que los inscritos
+        CUP --> WEB : 400 CUPO_INVALIDO
+    else Cupo válido
+        CUP -> DB : Actualizar cupoTotal
+        CUP --> WEB : 200 Cupo
+    end
+end
+WEB --> ADM : Mostrar el cupo
+
+== 5. Consultar y asignar horario · GET /api/v1/horarios · PUT /api/v1/grupos/{id}/horario ==
+
+ADM -> WEB : Ver el horario del grupo
+WEB -> API : GET /api/v1/horarios?grupoId=&periodo=
+API -> HOR : consultarHorarios(grupoId, periodo)
+HOR -> DB : Consultar sesiones del grupo
+HOR --> WEB : 200 [{grupoId, dia, horaInicio, horaFin, aula}]
+opt Asignar el horario
+    ADM -> WEB : Capturar días, horas y aula
+    WEB -> API : PUT /api/v1/grupos/{id}/horario\n{sesiones: [{dia, horaInicio, horaFin, aula}]}
+    API -> HOR : asignarHorario(id, cuerpo)
+    HOR -> DB : Verificar el grupo y la disponibilidad de aulas
+    alt Datos inválidos (horaFin <= horaInicio, día inválido)
+        HOR --> WEB : 400 DATOS_INVALIDOS
+    else El grupo no existe
+        HOR --> WEB : 404 GRUPO_NO_ENCONTRADO
+    else Aula u horario ocupado
+        HOR --> WEB : 409 CONFLICTO_HORARIO
+    else Disponible
+        HOR -> DB : Reemplazar las sesiones del grupo
+        HOR --> WEB : 200 {grupoId, sesiones[]}
+    end
+end
+WEB --> ADM : Mostrar el horario
+
+== 6. Apartar o devolver lugares (GC-5) · PATCH /api/v1/grupos/{id}/cupo ==
+
+G5 -> API : PATCH /api/v1/grupos/{id}/cupo\n{operacion: DESCONTAR | DEVOLVER, cantidad} (token M2M)
+API -> CUP : ajustarCupo(id, cuerpo)
+CUP -> DB : UPDATE atómico de inscritos\n(DESCONTAR solo si inscritos + cantidad <= cupoTotal)
+DB --> CUP : 0 o 1 fila actualizada
+alt El grupo no existe
+    CUP --> G5 : 404 GRUPO_NO_ENCONTRADO
+else DESCONTAR sin cupo disponible
+    CUP --> G5 : 409 SIN_CUPO
+else Operación aplicada
+    CUP --> G5 : 200 Cupo {cupoTotal, inscritos, disponibles}
+end
+note right of DB
+  El UPDATE condicional evita sobrecupo
+  cuando dos inscripciones llegan a la vez.
+end note
+
+== 7. Consultar la oferta completa · GET /api/v1/oferta-academica ==
+
+ADM -> WEB : Consultar la oferta del periodo
+WEB -> API : GET /api/v1/oferta-academica?periodo=
+API -> OFE : consultarOferta(periodo)
+OFE -> DB : Consultar materias, grupos, cupos y horarios del periodo
+alt Periodo inválido
+    OFE --> WEB : 400 DATOS_INVALIDOS
+else Periodo válido
+    OFE --> WEB : 200 [{clave, nombre, grupos[{id, cupoTotal, disponibles, sesiones[]}]}]
+end
+WEB --> ADM : Mostrar la oferta académica
+@enduml
