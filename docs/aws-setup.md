@@ -11,14 +11,16 @@ Objetivo: **$0 de gasto**. Todo usa el *Free plan* de AWS (cuentas nuevas desde 
 | Cuenta del proyecto | `022444446525` ("Minimum Delightful Product"), Free plan hasta 2027-06-07 |
 | Región | **us-east-2 (Ohio)**, la única permitida |
 | Presupuesto | `saes-zero-spend` (alerta > $0.01) |
-| Base de datos | `saes-db` · MariaDB 11.8 · db.t4g.micro · 20 GB · pública · SSL obligatorio (`require_secure_transport=1` por defecto) · **DETENIDA** |
+| Base de datos | `saes-db` · MariaDB 11.8 · db.t4g.micro · 20 GB · pública · SSL obligatorio (`require_secure_transport=1` por defecto) · **DETENIDA** (AWS la enciende sola el 2026-12-15) |
+| Esquemas BD | `gc1` … `gc6` · usuario de la aplicación `saes_app` (solo SSL, permisos solo sobre `gc%`) |
+| Parameter Store | `/saes/db/host`, `/saes/db/user` (String) · `/saes/db/password` (SecureString) |
 | Endpoint BD | `saes-db.cpywao0qw5xh.us-east-2.rds.amazonaws.com:3306` · usuario `admin` |
 | Security group | `default` (sg-0123145c2be5248e4) con 3306 abierto a 0.0.0.0/0 |
 | Rol de despliegue GitHub | `arn:aws:iam::022444446525:role/saes-github-deploy` (stack `saes-bootstrap`) |
 | Stack `saes-dev` (al hacer merge) | Cognito `saes-usuarios` (grupos Alumno/Docente/Administrador, tier Lite) + API Gateway HTTP `/api/v1` con authorizer JWT. Las Lambdas las agrega cada equipo. |
 | Acceso AWS | Solo **líderes de cada GC** (settings.aws.com → Equipo) + la propietaria |
 
-Pendiente: variable `AWS_DEPLOY_ROLE_ARN` en GitHub · merge del PR · invitar a los líderes · esquemas `gc1`…`gc6` + usuario `saes_app` + parámetros `/saes/db/*` (la creación sencilla no crea ninguna BD inicial) · borrar el grupo de parámetros `saes-mariadb` (no se usa).
+Pendiente: merge del PR (crea `saes-dev`) · protección de `main` (dueño del repo) · borrar el grupo de parámetros `saes-mariadb` (no se usa).
 
 **Encender/apagar la BD:** RDS → Bases de datos → `saes-db` → Acciones → *Iniciar* / *Detener temporalmente*. AWS la vuelve a encender sola a los 7 días.
 
@@ -82,6 +84,11 @@ Después de crearla:
 > 💡 **Ahorra créditos**: *Actions → Stop temporarily* cuando nadie esté trabajando. AWS la vuelve a encender sola a los 7 días.
 
 ### Conectarse desde tu máquina
+La contraseña de `saes_app` se generó al azar y **solo existe en Parameter Store**. El líder la consulta y la comparte con su equipo por un canal privado (nunca en el repo):
+```bash
+aws ssm get-parameter --name /saes/db/password --with-decryption --query Parameter.Value --output text --profile saes
+# o en la consola: Systems Manager → Parameter Store → /saes/db/password → Mostrar
+```
 ```bash
 mariadb -h <endpoint> -u saes_app -p --ssl gc2      # tu esquema
 # DBeaver / HeidiSQL / Workbench también sirven: activar "Use SSL".
