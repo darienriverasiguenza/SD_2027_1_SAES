@@ -1,0 +1,31 @@
+{
+  "version": "2.0",
+  "routeKey": "GET /api/v1/evaluaciones",
+  "rawPath": "/api/v1/evaluaciones",
+  "rawQueryString": "idGrupo=10&periodo=2027-1",
+  "headers": {
+    "authorization": "Bearer <access-token-de-cognito>",
+    "content-type": "application/json"
+  },
+  "queryStringParameters": {
+    "idGrupo": "10",
+    "periodo": "2027-1"
+  },
+  "isBase64Encoded": false,
+  "requestContext": {
+    "http": {
+      "method": "GET",
+      "path": "/api/v1/evaluaciones"
+    },
+    "routeKey": "GET /api/v1/evaluaciones",
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "username": "D0001",
+          "cognito:groups": "[Docente]"
+        },
+        "scopes": null
+      }
+    }
+  }
+}

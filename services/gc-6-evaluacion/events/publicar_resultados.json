@@ -1,0 +1,30 @@
+{
+  "version": "2.0",
+  "routeKey": "PATCH /api/v1/consolidaciones/{id}/publicacion",
+  "rawPath": "/api/v1/consolidaciones/1/publicacion",
+  "rawQueryString": "",
+  "headers": {
+    "authorization": "Bearer <access-token-de-cognito>",
+    "content-type": "application/json"
+  },
+  "pathParameters": {
+    "id": "1"
+  },
+  "isBase64Encoded": false,
+  "requestContext": {
+    "http": {
+      "method": "PATCH",
+      "path": "/api/v1/consolidaciones/1/publicacion"
+    },
+    "routeKey": "PATCH /api/v1/consolidaciones/{id}/publicacion",
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "username": "A0001",
+          "cognito:groups": "[Administrador]"
+        },
+        "scopes": null
+      }
+    }
+  }
+}

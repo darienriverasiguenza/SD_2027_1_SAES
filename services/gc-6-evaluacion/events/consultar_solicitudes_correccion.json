@@ -1,0 +1,30 @@
+{
+  "version": "2.0",
+  "routeKey": "GET /api/v1/solicitudes-correccion",
+  "rawPath": "/api/v1/solicitudes-correccion",
+  "rawQueryString": "estado=PENDIENTE",
+  "headers": {
+    "authorization": "Bearer <access-token-de-cognito>",
+    "content-type": "application/json"
+  },
+  "queryStringParameters": {
+    "estado": "PENDIENTE"
+  },
+  "isBase64Encoded": false,
+  "requestContext": {
+    "http": {
+      "method": "GET",
+      "path": "/api/v1/solicitudes-correccion"
+    },
+    "routeKey": "GET /api/v1/solicitudes-correccion",
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "username": "A0001",
+          "cognito:groups": "[Administrador]"
+        },
+        "scopes": null
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+[
+  { "idGrupo": 10, "periodo": "2027-1", "boleta": "2027630001", "nombreAlumno": "Ana López Ruiz", "estado": "ACTIVA" },
+  { "idGrupo": 10, "periodo": "2027-1", "boleta": "2027630002", "nombreAlumno": "Luis Pérez Soto", "estado": "ACTIVA" },
+  { "idGrupo": 10, "periodo": "2027-1", "boleta": "2027630003", "nombreAlumno": "María Gómez Vera", "estado": "ACTIVA" }
+]

@@ -1,0 +1,28 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /api/v1/evaluaciones",
+  "rawPath": "/api/v1/evaluaciones",
+  "rawQueryString": "",
+  "headers": {
+    "authorization": "Bearer <access-token-de-cognito>",
+    "content-type": "application/json"
+  },
+  "body": "{\"idGrupo\":10,\"claveMateria\":\"C101\",\"periodo\":\"2027-1\",\"nombre\":\"Proyecto final\",\"ponderacion\":40}",
+  "isBase64Encoded": false,
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/api/v1/evaluaciones"
+    },
+    "routeKey": "POST /api/v1/evaluaciones",
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "username": "D0001",
+          "cognito:groups": "[Docente]"
+        },
+        "scopes": null
+      }
+    }
+  }
+}

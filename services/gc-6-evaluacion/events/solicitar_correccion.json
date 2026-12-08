@@ -1,0 +1,28 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /api/v1/solicitudes-correccion",
+  "rawPath": "/api/v1/solicitudes-correccion",
+  "rawQueryString": "",
+  "headers": {
+    "authorization": "Bearer <access-token-de-cognito>",
+    "content-type": "application/json"
+  },
+  "body": "{\"idEvaluacion\":2,\"boleta\":\"2027630001\",\"calificacionNueva\":7,\"motivo\":\"Revisión de examen\"}",
+  "isBase64Encoded": false,
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/api/v1/solicitudes-correccion"
+    },
+    "routeKey": "POST /api/v1/solicitudes-correccion",
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "username": "D0001",
+          "cognito:groups": "[Docente]"
+        },
+        "scopes": null
+      }
+    }
+  }
+}
