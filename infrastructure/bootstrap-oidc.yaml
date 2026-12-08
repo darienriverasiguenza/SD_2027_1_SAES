@@ -6,7 +6,9 @@ Description: >
 Parameters:
   GitHubRepo:
     Type: String
-    Default: darienriverasiguenza/SD_2027_1_SAES
+    # GitHub manda el sub con IDs: repo:<owner>@<owner_id>/<repo>@<repo_id>:ref:refs/heads/main
+    # Si el repo se transfiere o se recrea, el ID cambia: ver el sub real en CloudTrail (evento AssumeRoleWithWebIdentity).
+    Default: darienriverasiguenza@325501406/SD_2027_1_SAES@1471216071
 
 Resources:
   GitHubOIDC:
