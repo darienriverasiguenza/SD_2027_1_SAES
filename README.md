@@ -27,7 +27,8 @@ Los equipos se comunican **solo por HTTP + JSON según los contratos**, así que
 
 ## Cómo arrancar (cada integrante)
 
-**Requisitos:** Git · [SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html) · **Docker** (compila y prueba tu Lambda con la imagen de tu lenguaje) · el lenguaje de tu equipo · cliente MariaDB (DBeaver/HeidiSQL).
+**Requisitos:** Git · [SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html) · **el lenguaje de tu equipo** (la misma versión que el `Runtime` de tu Lambda, ej. Python 3.12, Java 21, Node 22) y su herramienta de pruebas · cliente MariaDB (DBeaver/HeidiSQL).
+*Opcional:* Docker, solo si quieres simular la API completa con `sam local` (ver abajo).
 Solo los **líderes** necesitan además [AWS CLI v2](https://aws.amazon.com/cli/) y su usuario de AWS (`aws configure sso`, perfil `saes`, región `us-east-2`).
 
 ```bash
@@ -35,11 +36,18 @@ git clone https://github.com/darienriverasiguenza/SD_2027_1_SAES.git
 cd SD_2027_1_SAES
 cp .env.example .env            # valores de conexión: pídelos a tu líder. .env NUNCA se sube
 cd infrastructure
-sam build --use-container       # compila todas las Lambdas, cada una en su lenguaje
-sam local start-api             # API local en http://127.0.0.1:3000/api/v1/...
+sam build Gc2AlumnosFunction    # tu función (ej. GC-2): compila SOLO tu Lambda con tu lenguaje
 ```
 
-- **Base de datos:** se conecta con el endpoint y el usuario de MariaDB (ver docs/aws-setup.md). Los scripts van en `database/` y se aplican en orden numérico.
+**Probar tu Lambda (sin Docker):** una Lambda es una función que recibe un JSON (`event`) y regresa otro. Guarda ejemplos de peticiones en `services/gc-N-xxx/events/` (ej. `registrar_alumno.json`) y escribe pruebas que llamen a tu función con ellos, con la herramienta de tu lenguaje (`pytest`, `jest`, `JUnit`, `xUnit`…).
+
+**Opcional, con Docker:** simula la API completa en tu máquina:
+```bash
+sam local start-api             # http://127.0.0.1:3000/api/v1/... (no valida el token de Cognito)
+```
+Con Docker también puedes compilar sin instalar el lenguaje: `sam build --use-container`. GitHub Actions compila así; tú no necesitas Docker para que se despliegue.
+
+- **Base de datos:** la de AWS (`saes-db`, tu esquema `gcN`; ver docs/aws-setup.md) o MariaDB instalado en tu máquina para pruebas. Los scripts van en `database/` y se aplican en orden numérico.
 - **Frontend (SPA):** TODO (framework por definir). Usa los *Outputs* del despliegue: `ApiUrl`, `UserPoolId` y `UserPoolClientId`.
 
 ## Agregar tu Lambda (una por equipo)
@@ -65,7 +73,7 @@ sam local start-api             # API local en http://127.0.0.1:3000/api/v1/...
 ## Flujo de trabajo
 
 ```
-rama gc-N/tarea → programar → sam build + sam local → commit/push → Pull Request
+rama gc-N/tarea → programar → pruebas locales → commit/push → Pull Request
    → GitHub Actions valida y compila (✔ obligatorio) → revisión del líder → merge a main
    → GitHub Actions despliega saes-dev → la Lambda se actualiza → visible en <ApiUrl>/api/v1/...
 ```
@@ -76,7 +84,7 @@ rama gc-N/tarea → programar → sam build + sam local → commit/push → Pull
    git checkout -b gc-2/registrar-alumno      # gc-<n>/<tarea>
    ```
 2. **Programa** en tu carpeta respetando tu contrato. **Solo tocas tu carpeta y tu sección del template.**
-3. **Prueba local:** `sam build --use-container && sam local start-api`.
+3. **Prueba local:** `sam build <TuFunction>` + tus pruebas unitarias con los eventos de ejemplo. *(Opcional con Docker: `sam local start-api`.)*
 4. **Sube y abre Pull Request** hacia `main`:
    ```bash
    git add <archivos> && git commit -m "GC-2: registrar alumno"
