@@ -1,0 +1,12 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /api/v1/usuarios",
+  "rawPath": "/api/v1/usuarios",
+  "headers": { "content-type": "application/json" },
+  "requestContext": {
+    "http": { "method": "POST", "path": "/api/v1/usuarios" },
+    "authorizer": { "jwt": { "claims": { "username": "2027300000", "cognito:groups": "[Administrador]", "token_use": "access" }, "scopes": null } }
+  },
+  "body": "{\"nombre\":\"Ana\",\"apellidos\":\"López Ruiz\",\"rol\":\"Alumno\"}",
+  "isBase64Encoded": false
+}
