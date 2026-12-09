@@ -1,0 +1,16 @@
+{
+  "version": "2.0",
+  "routeKey": "GET /api/v1/auth/me",
+  "rawPath": "/api/v1/auth/me",
+  "headers": { "authorization": "Bearer <access-token>" },
+  "requestContext": {
+    "http": { "method": "GET", "path": "/api/v1/auth/me" },
+    "authorizer": {
+      "jwt": {
+        "claims": { "sub": "11111111-aaaa-bbbb-cccc-000000000001", "username": "2027100001", "cognito:groups": "[Alumno]", "token_use": "access" },
+        "scopes": null
+      }
+    }
+  },
+  "isBase64Encoded": false
+}
