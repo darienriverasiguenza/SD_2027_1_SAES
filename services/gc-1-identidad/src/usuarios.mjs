@@ -13,7 +13,7 @@ import { error, respuesta, ROLES, sinPermiso, tieneRol } from './comun.mjs';
 
 // Digito del rol dentro del numero de cuenta.
 // Formato: AAAA R NNNNN  ->  2027 1 00001 = primer alumno dado de alta en 2027.
-export const CODIGO_ROL = { Alumno: '1', Docente: '2', Administrador: '3' };
+export const CODIGO_ROL = { Alumno: '1', Docente: '2', Administrador: '9' };
 
 const SOLO_ADMIN = ['Administrador'];
 
@@ -70,7 +70,7 @@ export async function listarUsuarios(event, servicios) {
     const attr = Object.fromEntries((u.Attributes ?? []).map((a) => [a.Name, a.Value]));
     return {
       numeroCuenta: u.Username,
-      nombre: attr.name ?? '',
+      nombre: attr.given_name ?? attr.name ?? '',
       apellidos: attr.family_name ?? '',
       correo: attr.email ?? null,
       correoVerificado: attr.email_verified === 'true',

@@ -3,7 +3,7 @@
 #
 #   .\services\gc-1-identidad\scripts\crear-primer-admin.ps1 -Nombre "Ana" -Apellidos "Lopez Ruiz"
 #
-# Numero de cuenta reservado: AAAA + 3 + 00000 (el contador de la Lambda empieza en 00001).
+# Numero de cuenta reservado: AAAA + 9 + 00000 (el contador de la Lambda empieza en 00001).
 param(
   [Parameter(Mandatory = $true)][string]$Nombre,
   [Parameter(Mandatory = $true)][string]$Apellidos,
@@ -17,7 +17,7 @@ $pool = aws cloudformation describe-stacks --stack-name $Stack --profile $Perfil
   --query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text
 if (-not $pool) { throw "No encontre el UserPoolId en el stack $Stack" }
 
-$cuenta = "$((Get-Date).Year)300000"
+$cuenta = "$((Get-Date).Year)900000"
 
 # Contrasena temporal aleatoria: mayuscula, minuscula, numero y simbolo.
 $bytes = [byte[]]::new(6)
@@ -26,7 +26,7 @@ $temporal = 'Saes-' + (($bytes | ForEach-Object { $_.ToString('x2') }) -join '')
 
 aws cognito-idp admin-create-user --user-pool-id $pool --username $cuenta `
   --temporary-password $temporal --message-action SUPPRESS `
-  --user-attributes Name=name,Value="$Nombre" Name=family_name,Value="$Apellidos" `
+  --user-attributes Name=given_name,Value="$Nombre" Name=family_name,Value="$Apellidos" `
   --profile $Perfil --region $Region | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear la cuenta.' }
 

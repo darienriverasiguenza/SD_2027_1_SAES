@@ -19,7 +19,7 @@ Una sola Lambda atiende todas las rutas de GC-1. API Gateway ya validó el Acces
 | `POST /api/v1/usuarios` | Administrador | Alta: genera el número de cuenta y una contraseña temporal, crea la cuenta en Cognito y la mete al grupo de su rol |
 | `GET /api/v1/usuarios?rol=` | Administrador | Lista las cuentas de un rol (50 por página, `siguiente` para la que sigue) |
 
-**Número de cuenta:** `AAAA` + dígito de rol (`1` Alumno, `2` Docente, `3` Administrador) + consecutivo de 5 dígitos. Ej. `2027100001`. El consecutivo sale de un contador atómico en DynamoDB (`Rol#año`), así dos altas simultáneas nunca repiten número.
+**Número de cuenta:** `AAAA` + dígito de rol (`1` Alumno, `2` Docente, `9` Administrador) + consecutivo de 5 dígitos. Ej. `2027100001`. El consecutivo sale de un contador atómico en DynamoDB (`Rol#año`), así dos altas simultáneas nunca repiten número.
 
 **Primer ingreso:** la cuenta queda en `FORCE_CHANGE_PASSWORD`. Al iniciar sesión con la contraseña temporal (caduca en 7 días), Cognito responde el desafío `NEW_PASSWORD_REQUIRED` y el portal pide la nueva (`confirmSignIn()` de Amplify).
 
@@ -61,7 +61,7 @@ Las altas requieren un Administrador, así que el primero se crea desde la termi
 .\services\gc-1-identidad\scripts\crear-primer-admin.ps1 -Nombre "Ana" -Apellidos "López Ruiz"
 ```
 
-Usa el número reservado `AAAA300000` e imprime la contraseña temporal.
+Usa el número reservado `AAAA900000` e imprime la contraseña temporal.
 
 ## Pendiente
 
