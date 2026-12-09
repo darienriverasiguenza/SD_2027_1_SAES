@@ -1,0 +1,33 @@
+{
+  "version": "2.0",
+  "routeKey": "PATCH /api/v1/movimientos-academicos/{id}/estado",
+  "rawPath": "/api/v1/movimientos-academicos/M-2027-1-000001/estado",
+  "headers": {
+    "authorization": "Bearer <token>",
+    "content-type": "application/json"
+  },
+  "queryStringParameters": null,
+  "pathParameters": {
+    "id": "M-2027-1-000001"
+  },
+  "requestContext": {
+    "http": {
+      "method": "PATCH",
+      "path": "/api/v1/movimientos-academicos/M-2027-1-000001/estado"
+    },
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "username": "admin01",
+          "cognito:groups": "[Administrador]"
+        }
+      }
+    },
+    "apiId": "abc123defg",
+    "domainName": "abc123defg.execute-api.us-east-2.amazonaws.com",
+    "stage": "$default",
+    "routeKey": "PATCH /api/v1/movimientos-academicos/{id}/estado"
+  },
+  "body": "{\"decision\": \"AUTORIZADA\", \"observaciones\": \"Procede\"}",
+  "isBase64Encoded": false
+}

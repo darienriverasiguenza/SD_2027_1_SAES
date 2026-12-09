@@ -1,0 +1,31 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /api/v1/movimientos-academicos",
+  "rawPath": "/api/v1/movimientos-academicos",
+  "headers": {
+    "authorization": "Bearer <token>",
+    "content-type": "application/json"
+  },
+  "queryStringParameters": null,
+  "pathParameters": null,
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/api/v1/movimientos-academicos"
+    },
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "username": "2027630001",
+          "cognito:groups": "[Alumno]"
+        }
+      }
+    },
+    "apiId": "abc123defg",
+    "domainName": "abc123defg.execute-api.us-east-2.amazonaws.com",
+    "stage": "$default",
+    "routeKey": "POST /api/v1/movimientos-academicos"
+  },
+  "body": "{\"boleta\": \"2027630001\", \"tipo\": \"BAJA\", \"datos\": {\"tipoBaja\": \"PARCIAL\", \"idGrupo\": 2, \"motivo\": \"Carga excesiva\"}}",
+  "isBase64Encoded": false
+}

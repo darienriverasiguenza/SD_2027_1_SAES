@@ -1,0 +1,33 @@
+{
+  "version": "2.0",
+  "routeKey": "GET /api/v1/movimientos-academicos",
+  "rawPath": "/api/v1/movimientos-academicos",
+  "headers": {
+    "authorization": "Bearer <token>",
+    "content-type": "application/json"
+  },
+  "queryStringParameters": {
+    "estado": "PENDIENTE"
+  },
+  "pathParameters": null,
+  "requestContext": {
+    "http": {
+      "method": "GET",
+      "path": "/api/v1/movimientos-academicos"
+    },
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "username": "admin01",
+          "cognito:groups": "[Administrador]"
+        }
+      }
+    },
+    "apiId": "abc123defg",
+    "domainName": "abc123defg.execute-api.us-east-2.amazonaws.com",
+    "stage": "$default",
+    "routeKey": "GET /api/v1/movimientos-academicos"
+  },
+  "body": null,
+  "isBase64Encoded": false
+}

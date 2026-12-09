@@ -1,0 +1,26 @@
+"""GET /api/v1/inscripciones?boleta=|idGrupo=&periodo=   (Alumno, Docente, Administrador, Servicio GC-6)
+- Alumno: solo su boleta.  - Docente/GC-6: por idGrupo (lista de captura de calificaciones).
+"""
+from gc5 import contexto, seguridad
+from gc5.entrada import Campos
+from gc5.http import ErrorApi, manejador, query, respuesta
+from gc5.seguridad import ADMINISTRADOR, ALUMNO, DOCENTE, SERVICIO
+
+
+@manejador(ALUMNO, DOCENTE, ADMINISTRADOR, SERVICIO)
+def handler(event, usuario):
+    c = Campos()
+    boleta = c.boleta(query(event, "boleta"), requerido=False)
+    id_grupo = c.entero(query(event, "idGrupo"), "idGrupo", requerido=False)
+    periodo = c.periodo(query(event, "periodo"), requerido=False)
+    if boleta is None and id_grupo is None and not c.errores:
+        c._error("boleta", "Envía boleta o idGrupo.")
+    c.lanzar_si_hay()
+
+    if usuario.solo_alumno:
+        if boleta is None:
+            raise ErrorApi(403, "SIN_PERMISO", "Un alumno solo puede consultar por su boleta.")
+        seguridad.exigir_dueno(usuario, boleta)
+
+    lista = contexto.repo().listar_inscripciones(boleta=boleta, id_grupo=id_grupo, periodo=periodo)
+    return respuesta(200, lista)

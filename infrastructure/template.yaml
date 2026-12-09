@@ -238,6 +238,131 @@ Resources:
   # --- GC-3 Gestion de docentes ---
   # --- GC-4 Oferta academica ---
   # --- GC-5 Inscripciones ---
+  # Una Lambda por endpoint. Todas comparten el mismo codigo (src/) y cambian solo el Handler.
+  # GC5_DEPENDENCIAS: "simulado" mientras GC-2/4/7/10 no esten desplegados; "http" despues.
+  # La URL de los otros GC se toma del evento (requestContext.domainName), como GC-6. No poner
+  # ${SaesApi} en las variables: la API depende de estas Lambdas y se forma una dependencia circular.
+  Gc5ConsultarElegibilidadFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-5-inscripciones/src/
+      Handler: handlers.consultar_elegibilidad.handler
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: simulado } }
+      Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/inscripciones/elegibilidad, Method: GET } }
+
+  Gc5ValidarSeleccionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-5-inscripciones/src/
+      Handler: handlers.validar_seleccion.handler
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: simulado } }
+      Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/inscripciones/validacion, Method: POST } }
+
+  Gc5RealizarInscripcionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-5-inscripciones/src/
+      Handler: handlers.realizar_inscripcion.handler
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: simulado } }
+      Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/inscripciones, Method: POST } }
+
+  Gc5ConsultarInscripcionesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-5-inscripciones/src/
+      Handler: handlers.consultar_inscripciones.handler
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: simulado } }
+      Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/inscripciones, Method: GET } }
+
+  Gc5ConsultarInscripcionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-5-inscripciones/src/
+      Handler: handlers.consultar_inscripcion.handler
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: simulado } }
+      Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/inscripciones/{id}", Method: GET } }
+
+  Gc5RealizarReinscripcionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-5-inscripciones/src/
+      Handler: handlers.realizar_reinscripcion.handler
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: simulado } }
+      Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/reinscripciones, Method: POST } }
+
+  Gc5DescargarComprobanteFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-5-inscripciones/src/
+      Handler: handlers.descargar_comprobante.handler
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: simulado } }
+      Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/reinscripciones/{id}/comprobante", Method: GET } }
+
+  Gc5RegistrarMovimientoFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-5-inscripciones/src/
+      Handler: handlers.registrar_movimiento.handler
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: simulado } }
+      Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/movimientos-academicos, Method: POST } }
+
+  Gc5ConsultarMovimientosFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-5-inscripciones/src/
+      Handler: handlers.consultar_movimientos.handler
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: simulado } }
+      Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/movimientos-academicos, Method: GET } }
+
+  Gc5ConsultarMovimientoFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-5-inscripciones/src/
+      Handler: handlers.consultar_movimiento.handler
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: simulado } }
+      Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/movimientos-academicos/{id}", Method: GET } }
+
+  Gc5ResolverMovimientoFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-5-inscripciones/src/
+      Handler: handlers.resolver_movimiento.handler
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: simulado } }
+      Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
+      Events:
+        Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/movimientos-academicos/{id}/estado", Method: PATCH } }
+
   # --- GC-6 Evaluacion y calificaciones ---
   # Contrato: docs/contratos/GC-6_EvaluacionCalificaciones.json · esquema de BD gc6 · ver services/gc-6-evaluacion/README.md
   # Tres Lambdas, una por clase de servicio (tag del contrato). Comparten código (CodeUri) y esquema gc6.

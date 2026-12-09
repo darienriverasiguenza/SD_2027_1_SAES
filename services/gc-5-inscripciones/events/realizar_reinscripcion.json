@@ -1,0 +1,31 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /api/v1/reinscripciones",
+  "rawPath": "/api/v1/reinscripciones",
+  "headers": {
+    "authorization": "Bearer <token>",
+    "content-type": "application/json"
+  },
+  "queryStringParameters": null,
+  "pathParameters": null,
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/api/v1/reinscripciones"
+    },
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "username": "2027630002",
+          "cognito:groups": "[Alumno]"
+        }
+      }
+    },
+    "apiId": "abc123defg",
+    "domainName": "abc123defg.execute-api.us-east-2.amazonaws.com",
+    "stage": "$default",
+    "routeKey": "POST /api/v1/reinscripciones"
+  },
+  "body": "{\"boleta\": \"2027630002\", \"periodo\": \"2027-1\", \"grupos\": [2, 5]}",
+  "isBase64Encoded": false
+}

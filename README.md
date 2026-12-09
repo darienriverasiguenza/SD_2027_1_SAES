@@ -20,7 +20,7 @@ Cada equipo elige su lenguaje. **Al elegirlo, el líder llena su fila** (runtime
 | GC-2 | Gestión de alumnos | TODO | TODO | `services/gc-2-alumnos/` | `Gc2AlumnosFunction` |
 | GC-3 | Gestión de docentes | TODO | TODO | `services/gc-3-docentes/` | `Gc3DocentesFunction` |
 | GC-4 | Oferta académica | TODO | TODO | `services/gc-4-oferta/` | `Gc4OfertaFunction` |
-| GC-5 | Inscripciones | TODO | TODO | `services/gc-5-inscripciones/` | `Gc5InscripcionesFunction` |
+| GC-5 | Inscripciones | TODO | Python 3.12 / `python3.12` | `services/gc-5-inscripciones/` | 11 `Gc5…Function`, una por endpoint (ver [README de GC-5](services/gc-5-inscripciones/README.md)) |
 | GC-6 | Evaluación y calificaciones | TODO | TODO | `services/gc-6-evaluacion/` | `Gc6EvaluacionesFunction` · `Gc6CalificacionesFunction` · `Gc6ResultadosFunction` |
 
 Los equipos se comunican **solo por HTTP + JSON según los contratos**, así que el lenguaje de cada uno no afecta a los demás.
