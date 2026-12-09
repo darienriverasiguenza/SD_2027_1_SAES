@@ -14,6 +14,7 @@
   "body": "{\"calificacion\":9.5,\"motivo\":\"Error de captura\"}",
   "isBase64Encoded": false,
   "requestContext": {
+    "domainName": "<api-id>.execute-api.us-east-2.amazonaws.com",
     "http": {
       "method": "PUT",
       "path": "/api/v1/evaluaciones/1/calificaciones/2027630001"

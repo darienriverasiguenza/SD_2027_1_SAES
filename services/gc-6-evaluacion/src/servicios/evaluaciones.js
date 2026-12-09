@@ -25,12 +25,12 @@ export function crearEvaluacionesService({ repo, gc5 }) {
     },
 
     // PATCH /evaluaciones/{idEvaluacion}/acta {estado: CERRADA} → 200 Evaluacion
-    async cerrarActa({ ruta, token }) {
+    async cerrarActa({ ruta, llamada }) {
       const evaluacion = await repo.obtenerEvaluacion(ruta.idEvaluacion);
       if (!evaluacion) throw noEncontrado('EVALUACION_NO_ENCONTRADA', 'La evaluación no existe.');
       if (evaluacion.estadoActa === 'CERRADA') throw conflicto('ACTA_CERRADA', 'El acta ya está cerrada.');
 
-      const inscritos = await gc5.inscritosDelGrupo(evaluacion.idGrupo, evaluacion.periodo, token);
+      const inscritos = await gc5.inscritosDelGrupo(evaluacion.idGrupo, evaluacion.periodo, llamada);
       const calificados = new Set((await repo.calificacionesDeEvaluacion(evaluacion.idEvaluacion)).map((c) => c.boleta));
       const pendientes = inscritos.filter((i) => !calificados.has(i.boleta));
       if (pendientes.length) {

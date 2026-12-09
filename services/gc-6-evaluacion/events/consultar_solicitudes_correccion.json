@@ -12,6 +12,7 @@
   },
   "isBase64Encoded": false,
   "requestContext": {
+    "domainName": "<api-id>.execute-api.us-east-2.amazonaws.com",
     "http": {
       "method": "GET",
       "path": "/api/v1/solicitudes-correccion"

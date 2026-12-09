@@ -75,8 +75,10 @@ curl -X POST localhost:3006/api/v1/evaluaciones \
 
 ## En AWS
 
-- Variables (del template): `DB_PARAM_PREFIX=/saes/db` (global), `DB_NAME=gc6` y, en Evaluaciones y
-  Calificaciones, `GC5_API_URL` (la misma `SaesApi`). Resultados no consulta a GC-5.
+- Variables (del template): `DB_PARAM_PREFIX=/saes/db` (global) y `DB_NAME=gc6`.
+- GC-5 se consulta por la misma API por la que llegó la petición (`requestContext.domainName`), con el
+  token del usuario. No se pone `${SaesApi}` en las variables de la Lambda: la API depende de las Lambdas
+  y CloudFormation rechaza el despliegue por dependencia circular (hay una prueba que lo revisa).
 - Logs en CloudWatch: un grupo por Lambda (`/aws/lambda/saes-dev-Gc6EvaluacionesFunction-…`, etc.).
 - Host, usuario y contraseña se leen de Parameter Store (`/saes/db/host`, `/saes/db/user`, `/saes/db/password`).
 - Antes del primer despliegue hay que crear las tablas: `mariadb -h <host> -u saes_app -p --ssl gc6 < database/001_gc6_evaluacion.sql`.

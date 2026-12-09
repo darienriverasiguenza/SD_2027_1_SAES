@@ -18,10 +18,10 @@ const aCalificacionAlumno = (c, nombreCompleto) => ({
 export function crearCalificacionesService({ repo, gc5 }) {
   return {
     // GET /evaluaciones/{idEvaluacion}/calificaciones → 200 List<CalificacionAlumno>
-    async consultarListaCaptura({ ruta, token }) {
+    async consultarListaCaptura({ ruta, llamada }) {
       const evaluacion = await repo.obtenerEvaluacion(ruta.idEvaluacion);
       if (!evaluacion) throw evaluacionNoEncontrada();
-      const inscritos = await gc5.inscritosDelGrupo(evaluacion.idGrupo, evaluacion.periodo, token);
+      const inscritos = await gc5.inscritosDelGrupo(evaluacion.idGrupo, evaluacion.periodo, llamada);
       const porBoleta = new Map(
         (await repo.calificacionesDeEvaluacion(evaluacion.idEvaluacion)).map((c) => [c.boleta, c]),
       );
@@ -39,13 +39,13 @@ export function crearCalificacionesService({ repo, gc5 }) {
     },
 
     // PUT /evaluaciones/{idEvaluacion}/calificaciones/{boleta} → 201 (nueva) o 200 (corrección)
-    async asignarCalificacion({ ruta, cuerpo, token }, quien) {
+    async asignarCalificacion({ ruta, cuerpo, llamada }, quien) {
       const evaluacion = await repo.obtenerEvaluacion(ruta.idEvaluacion);
       if (!evaluacion) throw evaluacionNoEncontrada();
       if (evaluacion.estadoActa === 'CERRADA') {
         throw conflicto('ACTA_CERRADA', 'El acta está cerrada: usa una solicitud de corrección.');
       }
-      const inscrito = (await gc5.inscritosDelGrupo(evaluacion.idGrupo, evaluacion.periodo, token)).find(
+      const inscrito = (await gc5.inscritosDelGrupo(evaluacion.idGrupo, evaluacion.periodo, llamada)).find(
         (i) => i.boleta === ruta.boleta,
       );
       if (!inscrito) throw noEncontrado('ALUMNO_NO_INSCRITO', 'El alumno no está inscrito en el grupo.');
