@@ -1,0 +1,31 @@
+{
+  "version": "2.0",
+  "routeKey": "PATCH /api/v1/evaluaciones/{idEvaluacion}/acta",
+  "rawPath": "/api/v1/evaluaciones/1/acta",
+  "rawQueryString": "",
+  "headers": {
+    "authorization": "Bearer <access-token-de-cognito>",
+    "content-type": "application/json"
+  },
+  "pathParameters": {
+    "idEvaluacion": "1"
+  },
+  "body": "{\"estado\":\"CERRADA\"}",
+  "isBase64Encoded": false,
+  "requestContext": {
+    "http": {
+      "method": "PATCH",
+      "path": "/api/v1/evaluaciones/1/acta"
+    },
+    "routeKey": "PATCH /api/v1/evaluaciones/{idEvaluacion}/acta",
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "username": "D0001",
+          "cognito:groups": "[Docente]"
+        },
+        "scopes": null
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "version": "2.0",
+  "routeKey": "GET /api/v1/alumnos/{boleta}/calificaciones",
+  "rawPath": "/api/v1/alumnos/2027630001/calificaciones",
+  "rawQueryString": "periodo=2027-1",
+  "headers": {
+    "authorization": "Bearer <access-token-de-cognito>",
+    "content-type": "application/json"
+  },
+  "queryStringParameters": {
+    "periodo": "2027-1"
+  },
+  "pathParameters": {
+    "boleta": "2027630001"
+  },
+  "isBase64Encoded": false,
+  "requestContext": {
+    "http": {
+      "method": "GET",
+      "path": "/api/v1/alumnos/2027630001/calificaciones"
+    },
+    "routeKey": "GET /api/v1/alumnos/{boleta}/calificaciones",
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "username": "2027630001",
+          "cognito:groups": "[Alumno]"
+        },
+        "scopes": null
+      }
+    }
+  }
+}

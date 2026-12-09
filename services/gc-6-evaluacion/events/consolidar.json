@@ -1,0 +1,28 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /api/v1/consolidaciones",
+  "rawPath": "/api/v1/consolidaciones",
+  "rawQueryString": "",
+  "headers": {
+    "authorization": "Bearer <access-token-de-cognito>",
+    "content-type": "application/json"
+  },
+  "body": "{\"periodo\":\"2027-1\",\"claveMateria\":\"C102\"}",
+  "isBase64Encoded": false,
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/api/v1/consolidaciones"
+    },
+    "routeKey": "POST /api/v1/consolidaciones",
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "username": "A0001",
+          "cognito:groups": "[Administrador]"
+        },
+        "scopes": null
+      }
+    }
+  }
+}
