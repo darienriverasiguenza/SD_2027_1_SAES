@@ -13,6 +13,7 @@
   "body": "{\"decision\":\"AUTORIZADA\",\"observaciones\":\"Procede\"}",
   "isBase64Encoded": false,
   "requestContext": {
+    "domainName": "<api-id>.execute-api.us-east-2.amazonaws.com",
     "http": {
       "method": "PATCH",
       "path": "/api/v1/solicitudes-correccion/1"

@@ -5,7 +5,7 @@
 //   3. valida ruta, query y cuerpo contra el contrato (400)
 //   4. llama al método del servicio y responde { status, cuerpo }
 
-import { buscarOperacion, camposDeErrores } from './contrato.js';
+import { buscarOperacion, camposDeErrores, PREFIJO } from './contrato.js';
 import { identidad } from './auth.js';
 import { ErrorApi, datosInvalidos, noAutenticado, sinPermiso } from './errores.js';
 
@@ -36,6 +36,14 @@ function validar(op, entrada) {
   throw datosInvalidos('Hay campos con errores.', campos, codigo);
 }
 
+// URL base de la API por la que llegó la petición: la misma SaesApi donde están los demás GC.
+// Se toma del evento y no del template porque una Lambda que referencia a SaesApi en sus
+// variables crea una dependencia circular (la API también depende de la Lambda).
+function urlApi(evento) {
+  const dominio = evento.requestContext?.domainName;
+  return dominio ? `https://${dominio}${PREFIJO}` : undefined;
+}
+
 function leerCuerpo(evento) {
   if (!evento.body) return undefined;
   const texto = evento.isBase64Encoded ? Buffer.from(evento.body, 'base64').toString('utf8') : evento.body;
@@ -63,7 +71,8 @@ export function crearHandler(obtenerServicio, { tag } = {}) {
         ruta: { ...(evento.pathParameters || {}) },
         query: { ...(evento.queryStringParameters || {}) },
         cuerpo: leerCuerpo(evento),
-        token: evento.headers?.authorization, // se reenvía a otros GC (p. ej. GC-5)
+        // Para llamar a otros GC (p. ej. GC-5): misma API y mismo token del usuario
+        llamada: { urlApi: urlApi(evento), token: evento.headers?.authorization },
       };
       validar(op, entrada); // con coerceTypes, ruta y query quedan con sus tipos del contrato
 

@@ -89,6 +89,8 @@ Resources:
   # --- GC-6 Evaluacion y calificaciones ---
   # Contrato: docs/contratos/GC-6_EvaluacionCalificaciones.json · esquema de BD gc6 · ver services/gc-6-evaluacion/README.md
   # Tres Lambdas, una por clase de servicio (tag del contrato). Comparten código (CodeUri) y esquema gc6.
+  # GC-5 se llama por la misma API por la que llega la petición (domainName del evento). No poner
+  # ${SaesApi} en las variables: la API depende de estas Lambdas y se forma una dependencia circular.
   Gc6EvaluacionesFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -98,7 +100,6 @@ Resources:
       Environment:
         Variables:
           DB_NAME: gc6
-          GC5_API_URL: !Sub https://${SaesApi}.execute-api.${AWS::Region}.amazonaws.com/api/v1 # inscritos del grupo (GC-5)
       Policies:
         - SSMParameterReadPolicy: { ParameterName: saes/db/* }
       Events:
@@ -115,7 +116,6 @@ Resources:
       Environment:
         Variables:
           DB_NAME: gc6
-          GC5_API_URL: !Sub https://${SaesApi}.execute-api.${AWS::Region}.amazonaws.com/api/v1 # inscritos del grupo (GC-5)
       Policies:
         - SSMParameterReadPolicy: { ParameterName: saes/db/* }
       Events:
@@ -133,7 +133,7 @@ Resources:
       Handler: src/handlers/resultados.handler
       Environment:
         Variables:
-          DB_NAME: gc6 # Resultados no consulta a GC-5
+          DB_NAME: gc6
       Policies:
         - SSMParameterReadPolicy: { ParameterName: saes/db/* }
       Events:

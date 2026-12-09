@@ -10,6 +10,7 @@
   "body": "{\"idEvaluacion\":2,\"boleta\":\"2027630001\",\"calificacionNueva\":7,\"motivo\":\"Revisión de examen\"}",
   "isBase64Encoded": false,
   "requestContext": {
+    "domainName": "<api-id>.execute-api.us-east-2.amazonaws.com",
     "http": {
       "method": "POST",
       "path": "/api/v1/solicitudes-correccion"

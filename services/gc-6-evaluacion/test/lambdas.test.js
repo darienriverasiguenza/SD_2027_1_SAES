@@ -32,6 +32,20 @@ test('template: cada Lambda de GC-6 tiene su handler y exactamente las rutas de 
   }
 });
 
+test('template: la sección GC-6 solo usa SaesApi en ApiId (si no, dependencia circular)', (t) => {
+  const archivo = new URL('../../../infrastructure/template.yaml', import.meta.url);
+  if (!existsSync(archivo)) return t.skip('infrastructure/template.yaml no está en esta rama');
+  const texto = readFileSync(archivo, 'utf8');
+  const codigo = texto
+    .slice(texto.indexOf('# --- GC-6'), texto.indexOf('\nOutputs:'))
+    .split('\n')
+    .filter((l) => !l.trim().startsWith('#'))
+    .join('\n');
+  const usos = codigo.match(/SaesApi/g) || [];
+  const enApiId = codigo.match(/ApiId: !Ref SaesApi/g) || [];
+  assert.equal(usos.length, enApiId.length, 'SaesApi en variables o propiedades de una Lambda: la API depende de la Lambda y viceversa');
+});
+
 for (const tag of TAGS) {
   test(`src/handlers/${tag.toLowerCase()}.js atiende solo las rutas de ${tag}`, async () => {
     const { handler } = await import(`../src/handlers/${tag.toLowerCase()}.js`);
