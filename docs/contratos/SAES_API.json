@@ -25,6 +25,10 @@
       "description": "Roles (grupos de Cognito) y sus permisos."
     },
     {
+      "name": "GC-1 · Usuarios",
+      "description": "Alta y consulta de cuentas por el Administrador."
+    },
+    {
       "name": "GC-2 · Alumnos"
     },
     {
@@ -93,7 +97,8 @@
       "name": "GC-1 · Identidad y acceso",
       "tags": [
         "GC-1 · Sesión",
-        "GC-1 · Roles"
+        "GC-1 · Roles",
+        "GC-1 · Usuarios"
       ]
     },
     {
@@ -284,6 +289,117 @@
                 }
               }
             }
+          }
+        },
+        "x-gc": "GC-1"
+      }
+    },
+    "/usuarios": {
+      "post": {
+        "tags": [
+          "GC-1 · Usuarios"
+        ],
+        "operationId": "crearUsuario",
+        "summary": "Dar de alta un alumno, docente o administrador",
+        "description": "Genera el número de cuenta y una contraseña temporal, crea la cuenta en Cognito (sin enviar correo) y la asigna al grupo del rol. El Administrador entrega los datos al usuario.\n",
+        "x-roles": [
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NuevoUsuario"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Cuenta creada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioCreado"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`DATOS_INVALIDOS`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          }
+        },
+        "x-gc": "GC-1"
+      },
+      "get": {
+        "tags": [
+          "GC-1 · Usuarios"
+        ],
+        "operationId": "listarUsuarios",
+        "summary": "Consultar las cuentas de un rol (paginado, 50 por página)",
+        "x-roles": [
+          "Administrador"
+        ],
+        "parameters": [
+          {
+            "name": "rol",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Rol"
+            },
+            "description": "Por omisión `Alumno`."
+          },
+          {
+            "name": "siguiente",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Valor `siguiente` de la página anterior."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de usuarios.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaUsuarios"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`DATOS_INVALIDOS` (rol desconocido).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
           }
         },
         "x-gc": "GC-1"
@@ -4045,6 +4161,30 @@
           }
         }
       },
+      "ListaUsuarios": {
+        "type": "object",
+        "required": [
+          "rol",
+          "usuarios",
+          "siguiente"
+        ],
+        "properties": {
+          "rol": {
+            "$ref": "#/components/schemas/Rol"
+          },
+          "usuarios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Usuario"
+            }
+          },
+          "siguiente": {
+            "type": "string",
+            "nullable": true,
+            "description": "Token de la siguiente página; null si no hay más."
+          }
+        }
+      },
       "Materia": {
         "allOf": [
           {
@@ -4128,6 +4268,37 @@
         "minimum": 0,
         "maximum": 10,
         "multipleOf": 0.1
+      },
+      "NuevoUsuario": {
+        "type": "object",
+        "required": [
+          "nombre",
+          "apellidos",
+          "rol"
+        ],
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "example": "Ana"
+          },
+          "apellidos": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "example": "López Ruiz"
+          },
+          "rol": {
+            "$ref": "#/components/schemas/Rol"
+          }
+        }
+      },
+      "NumeroCuenta": {
+        "type": "string",
+        "pattern": "^d{4}[123]d{5}$",
+        "description": "AAAA + dígito de rol + consecutivo.",
+        "example": "2027100001"
       },
       "Periodo": {
         "type": "string",
@@ -4247,6 +4418,11 @@
             "items": {
               "$ref": "#/components/schemas/Permiso"
             }
+          },
+          "numeroCuenta": {
+            "type": "string",
+            "description": "Username de Cognito del usuario autenticado.",
+            "example": "2027100001"
           }
         }
       },
@@ -4371,6 +4547,80 @@
           "INSCRIPCION",
           "REINSCRIPCION"
         ]
+      },
+      "Usuario": {
+        "type": "object",
+        "required": [
+          "numeroCuenta",
+          "nombre",
+          "apellidos",
+          "estado",
+          "habilitado"
+        ],
+        "properties": {
+          "numeroCuenta": {
+            "$ref": "#/components/schemas/NumeroCuenta"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "apellidos": {
+            "type": "string"
+          },
+          "correo": {
+            "type": "string",
+            "format": "email",
+            "nullable": true,
+            "description": "null hasta que el usuario registre su correo."
+          },
+          "correoVerificado": {
+            "type": "boolean"
+          },
+          "estado": {
+            "type": "string",
+            "description": "Estado en Cognito. `FORCE_CHANGE_PASSWORD` = aún no hace su primer ingreso.",
+            "example": "CONFIRMED"
+          },
+          "habilitado": {
+            "type": "boolean"
+          },
+          "creado": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "UsuarioCreado": {
+        "type": "object",
+        "required": [
+          "numeroCuenta",
+          "contrasenaTemporal",
+          "rol",
+          "nombre",
+          "apellidos"
+        ],
+        "properties": {
+          "numeroCuenta": {
+            "$ref": "#/components/schemas/NumeroCuenta"
+          },
+          "contrasenaTemporal": {
+            "type": "string",
+            "description": "Se muestra una sola vez; caduca en 7 días.",
+            "example": "k7P#2mQx9aRt"
+          },
+          "rol": {
+            "$ref": "#/components/schemas/Rol"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "apellidos": {
+            "type": "string"
+          },
+          "mensaje": {
+            "type": "string"
+          }
+        }
       }
     },
     "responses": {
