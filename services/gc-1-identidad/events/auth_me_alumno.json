@@ -7,7 +7,7 @@
     "http": { "method": "GET", "path": "/api/v1/auth/me" },
     "authorizer": {
       "jwt": {
-        "claims": { "sub": "11111111-aaaa-bbbb-cccc-000000000001", "username": "2027100001", "cognito:groups": "[Alumno]", "token_use": "access" },
+        "claims": { "sub": "11111111-aaaa-bbbb-cccc-000000000001", "username": "2027350001", "cognito:groups": "[Alumno]", "token_use": "access" },
         "scopes": null
       }
     }
