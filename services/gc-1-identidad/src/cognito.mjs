@@ -1,10 +1,10 @@
-// Lambda GC-1 · Identidad y acceso (Handler: src/index.handler).
-// Conecta las rutas con Cognito. El runtime nodejs24.x ya trae el AWS SDK v3,
+// Cliente de Cognito que usan las Lambdas de inicio de sesion y recuperacion.
+// El runtime nodejs24.x ya trae el AWS SDK v3,
 // por eso no hay dependencias en package.json.
 //
 // InitiateAuth, RespondToAuthChallenge, ForgotPassword y ConfirmForgotPassword son
-// APIs publicas de Cognito (se autorizan con el App Client), asi que la Lambda
-// no necesita permisos IAM sobre el User Pool.
+// APIs publicas de Cognito (se autorizan con el App Client), asi que las Lambdas
+// no necesitan permisos IAM sobre el User Pool.
 
 import {
   CognitoIdentityProviderClient,
@@ -13,12 +13,11 @@ import {
   ForgotPasswordCommand,
   ConfirmForgotPasswordCommand,
 } from '@aws-sdk/client-cognito-identity-provider';
-import { atender } from './rutas.mjs';
 
 const { USER_POOL_CLIENT_ID: ClientId } = process.env;
 const cognito = new CognitoIdentityProviderClient({});
 
-const servicios = {
+export const servicios = {
   iniciarSesion: (numeroCuenta, contrasena) =>
     cognito.send(new InitiateAuthCommand({
       ClientId,
@@ -42,5 +41,3 @@ const servicios = {
       ClientId, Username: numeroCuenta, ConfirmationCode: codigo, Password: contrasenaNueva,
     })),
 };
-
-export const handler = (event) => atender(event, servicios);
