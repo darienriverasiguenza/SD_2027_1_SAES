@@ -1,0 +1,27 @@
+{
+  "version": "2.0",
+  "routeKey": "GET /api/v1/docentes/{id}/carga-academica",
+  "rawPath": "/api/v1/docentes/9999/carga-academica",
+  "queryStringParameters": {
+    "periodo": "2027-1"
+  },
+  "pathParameters": {
+    "id": "9999"
+  },
+  "requestContext": {
+    "http": {
+      "method": "GET",
+      "path": "/api/v1/docentes/9999/carga-academica"
+    },
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "cognito:groups": "[Administrador]",
+          "token_use": "access",
+          "sub": "prueba-local"
+        }
+      }
+    }
+  },
+  "isBase64Encoded": false
+}

@@ -236,6 +236,154 @@ Resources:
       Events:
         ActualizarSituacion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}/situacion", Method: PATCH } }
   # --- GC-3 Gestion de docentes ---
+      # --- GC-3 Gestion de docentes ---
+
+  Gc3ConsultarDocentesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GC-3 Consultar docentes
+      Runtime: java21
+      CodeUri: ../services/gc-3-docentes/
+      Handler: mx.ipn.saes.gc3.handlers.ConsultarDocentesHandler::handleRequest
+      Environment:
+        Variables:
+          DB_NAME: gc3
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: saes/db/*
+      Events:
+        ConsultarDocentes:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: /api/v1/docentes
+            Method: GET
+
+  Gc3ActualizarDocenteFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GC-3 Actualizar docente
+      Runtime: java21
+      CodeUri: ../services/gc-3-docentes/
+      Handler: mx.ipn.saes.gc3.handlers.ActualizarDocenteHandler::handleRequest
+      Environment:
+        Variables:
+          DB_NAME: gc3
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: saes/db/*
+      Events:
+        ActualizarDocente:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: "/api/v1/docentes/{id}"
+            Method: PUT
+
+  Gc3ConsultarCargaAcademicaFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GC-3 Consultar carga academica
+      Runtime: java21
+      CodeUri: ../services/gc-3-docentes/
+      Handler: mx.ipn.saes.gc3.handlers.ConsultarCargaAcademicaHandler::handleRequest
+      Environment:
+        Variables:
+          DB_NAME: gc3
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: saes/db/*
+      Events:
+        ConsultarCargaAcademica:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: "/api/v1/docentes/{id}/carga-academica"
+            Method: GET
+
+  Gc3AsignarDocenteFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GC-3 Asignar docente a materia y grupo
+      Runtime: java21
+      CodeUri: ../services/gc-3-docentes/
+      Handler: mx.ipn.saes.gc3.handlers.AsignarDocenteHandler::handleRequest
+      Environment:
+        Variables:
+          DB_NAME: gc3
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: saes/db/*
+      Events:
+        AsignarDocente:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: /api/v1/asignaciones
+            Method: POST
+
+  Gc3ConsultarAsignacionesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GC-3 Consultar asignaciones
+      Runtime: java21
+      CodeUri: ../services/gc-3-docentes/
+      Handler: mx.ipn.saes.gc3.handlers.ConsultarAsignacionesHandler::handleRequest
+      Environment:
+        Variables:
+          DB_NAME: gc3
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: saes/db/*
+      Events:
+        ConsultarAsignaciones:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: /api/v1/asignaciones
+            Method: GET
+
+  Gc3ConsultarUnaAsignacionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GC-3 Consultar una asignacion
+      Runtime: java21
+      CodeUri: ../services/gc-3-docentes/
+      Handler: mx.ipn.saes.gc3.handlers.CosultarUnaAsignacion::handleRequest
+      Environment:
+        Variables:
+          DB_NAME: gc3
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: saes/db/*
+      Events:
+        ConsultarUnaAsignacion:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: "/api/v1/asignaciones/{id}"
+            Method: GET
+
+  Gc3ActualizarAsignacionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GC-3 Actualizar asignacion
+      Runtime: java21
+      CodeUri: ../services/gc-3-docentes/
+      Handler: mx.ipn.saes.gc3.handlers.ActualizarAsignacionHandler::handleRequest
+      Environment:
+        Variables:
+          DB_NAME: gc3
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: saes/db/*
+      Events:
+        ActualizarAsignacion:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: "/api/v1/asignaciones/{id}"
+            Method: PUT
   # --- GC-4 Oferta academica ---
   # --- GC-5 Inscripciones ---
   # --- GC-6 Evaluacion y calificaciones ---

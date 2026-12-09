@@ -1,0 +1,28 @@
+{
+  "version": "2.0",
+  "routeKey": "PUT /api/v1/docentes/{id}",
+  "rawPath": "/api/v1/docentes/9999",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "pathParameters": {
+    "id": "9999"
+  },
+  "requestContext": {
+    "http": {
+      "method": "PUT",
+      "path": "/api/v1/docentes/9999"
+    },
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "cognito:groups": "[Administrador]",
+          "token_use": "access",
+          "sub": "prueba-local"
+        }
+      }
+    }
+  },
+  "body": "{\"nombre\": \"Carlos Alberto\", \"apellidos\": \"Mendoza Ruiz\", \"correo\": \"cmendoza@ipn.mx\", \"estatus\": \"ACTIVO\"}",
+  "isBase64Encoded": false
+}
