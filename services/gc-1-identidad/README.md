@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Líder | TODO |
-| Lenguaje / Runtime | Node.js 24 · `nodejs24.x` (arm64). Sin dependencias: el runtime ya trae el AWS SDK v3 |
+| Lenguaje / Runtime | Node.js 24 · `nodejs24.x` (x86_64, como los demás GC). Sin dependencias: el runtime ya trae el AWS SDK v3 |
 | Contrato | [`docs/contratos/GC-1_IdentidadAcceso.json`](../../docs/contratos/GC-1_IdentidadAcceso.json) |
 | Esquema de BD | `gc1` (todavía sin uso, ver *Pendiente*) |
 | Función en el template | `Gc1IdentidadFunction` (sección `# --- GC-1 ...` de `infrastructure/template.yaml`) |

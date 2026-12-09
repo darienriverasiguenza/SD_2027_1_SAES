@@ -92,7 +92,6 @@ Resources:
     Properties:
       Description: GC-1 Identidad y acceso (login, recuperacion de contrasena, sesion y roles)
       Runtime: nodejs24.x # incluye el AWS SDK v3: sin dependencias que instalar
-      Architectures: [arm64]
       CodeUri: ../services/gc-1-identidad/
       Handler: src/index.handler
       Environment:
