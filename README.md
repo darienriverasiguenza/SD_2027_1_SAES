@@ -48,7 +48,7 @@ sam local start-api             # http://127.0.0.1:3000/api/v1/... (no valida el
 Con Docker también puedes compilar sin instalar el lenguaje: `sam build --use-container`. GitHub Actions compila así; tú no necesitas Docker para que se despliegue.
 
 - **Base de datos:** la de AWS (`saes-db`, tu esquema `gcN`; ver docs/aws-setup.md) o MariaDB instalado en tu máquina para pruebas. Los scripts van en `database/` y se aplican en orden numérico.
-- **Frontend (SPA):** TODO (framework por definir). Usa los *Outputs* del despliegue: `ApiUrl`, `UserPoolId` y `UserPoolClientId`.
+- **Frontend (SPA):** React + Vite + librería Amplify en [`frontend/`](frontend/README.md) (por ahora solo pantallas de GC-5). Usa los *Outputs* del despliegue: `ApiUrl`, `UserPoolId` y `UserPoolClientId`.
 
 ## Agregar tu Lambda (una por equipo)
 
