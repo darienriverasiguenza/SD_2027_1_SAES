@@ -1,0 +1,33 @@
+{
+  "version": "2.0",
+  "routeKey": "PUT /api/v1/evaluaciones/{idEvaluacion}/calificaciones/{boleta}",
+  "rawPath": "/api/v1/evaluaciones/1/calificaciones/2027630001",
+  "rawQueryString": "",
+  "headers": {
+    "authorization": "Bearer <access-token-de-cognito>",
+    "content-type": "application/json"
+  },
+  "pathParameters": {
+    "idEvaluacion": "1",
+    "boleta": "2027630001"
+  },
+  "body": "{\"calificacion\":9.5,\"motivo\":\"Error de captura\"}",
+  "isBase64Encoded": false,
+  "requestContext": {
+    "domainName": "<api-id>.execute-api.us-east-2.amazonaws.com",
+    "http": {
+      "method": "PUT",
+      "path": "/api/v1/evaluaciones/1/calificaciones/2027630001"
+    },
+    "routeKey": "PUT /api/v1/evaluaciones/{idEvaluacion}/calificaciones/{boleta}",
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "username": "D0001",
+          "cognito:groups": "[Docente]"
+        },
+        "scopes": null
+      }
+    }
+  }
+}

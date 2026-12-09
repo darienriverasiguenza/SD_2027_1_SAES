@@ -21,7 +21,7 @@ Cada equipo elige su lenguaje. **Al elegirlo, el líder llena su fila** (runtime
 | GC-3 | Gestión de docentes | TODO | TODO | `services/gc-3-docentes/` | `Gc3DocentesFunction` |
 | GC-4 | Oferta académica | TODO | TODO | `services/gc-4-oferta/` | `Gc4OfertaFunction` |
 | GC-5 | Inscripciones | TODO | TODO | `services/gc-5-inscripciones/` | `Gc5InscripcionesFunction` |
-| GC-6 | Evaluación y calificaciones | TODO | TODO | `services/gc-6-evaluacion/` | `Gc6EvaluacionFunction` |
+| GC-6 | Evaluación y calificaciones | TODO | TODO | `services/gc-6-evaluacion/` | `Gc6EvaluacionesFunction` · `Gc6CalificacionesFunction` · `Gc6ResultadosFunction` |
 
 Los equipos se comunican **solo por HTTP + JSON según los contratos**, así que el lenguaje de cada uno no afecta a los demás.
 
