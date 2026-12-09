@@ -8,6 +8,7 @@ Por ahora solo tiene las pantallas de GC-5:
 | Pantalla | Tarea del tablero | Endpoints (contrato GC-5) |
 |---|---|---|
 | Inscribirme | Inscripción de un alumno | `GET /inscripciones/elegibilidad`, `POST /inscripciones/validacion`, `POST /inscripciones` (+ `GET /grupos` de GC-4) |
+| Mis inscripciones | Consulta de inscripciones | `GET /inscripciones?boleta&periodo` |
 
 Las pueden usar los roles Alumno (con su propia boleta) y Administrador (escribe la boleta del alumno).
 

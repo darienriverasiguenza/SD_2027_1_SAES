@@ -59,6 +59,7 @@ function Proceso({ boleta }) {
     return (
       <div className="aviso exito" role="status">
         Inscripción {registro.estado.toLowerCase()}. Folio <strong>{registro.folio}</strong>.
+        Revísala en “Mis inscripciones”.
       </div>
     );
   }
