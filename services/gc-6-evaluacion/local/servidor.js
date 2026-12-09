@@ -1,5 +1,5 @@
 // Servidor de desarrollo: simula API Gateway HTTP + autorizador de Cognito para probar
-// la Lambda de GC-6 en tu máquina, con MariaDB local y GC-5 simulado.
+// las tres Lambdas de GC-6 en tu máquina, con MariaDB local y GC-5 simulado.
 // SOLO PARA DESARROLLO: la identidad se toma de encabezados, no de un token real.
 //
 //   docker run -d --name saes-mariadb -e MARIADB_ROOT_PASSWORD=local -e MARIADB_DATABASE=gc6 -p 3306:3306 mariadb:11.8
@@ -15,7 +15,12 @@
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { listarOperaciones, PREFIJO } from '../src/lib/contrato.js';
-import { handler } from '../src/handler.js';
+import * as evaluaciones from '../src/handlers/evaluaciones.js';
+import * as calificaciones from '../src/handlers/calificaciones.js';
+import * as resultados from '../src/handlers/resultados.js';
+
+// Como API Gateway: cada ruta va a la Lambda de su tag
+const LAMBDAS = { Evaluaciones: evaluaciones.handler, Calificaciones: calificaciones.handler, Resultados: resultados.handler };
 
 const env = process.env;
 env.DB_HOST ??= '127.0.0.1';
@@ -62,8 +67,8 @@ createServer(async (req, res) => {
     isBase64Encoded: false,
     requestContext: claims ? { authorizer: { jwt: { claims } } } : {},
   };
-  const r = await handler(evento);
-  console.log(`${req.method} ${url.pathname} → ${encontrada.op.tag}Service.${encontrada.op.operationId} → ${r.statusCode}`);
+  const r = await LAMBDAS[encontrada.op.tag](evento);
+  console.log(`${req.method} ${url.pathname} → Gc6${encontrada.op.tag}Function · ${encontrada.op.tag}Service.${encontrada.op.operationId} → ${r.statusCode}`);
   res.writeHead(r.statusCode, r.headers);
   res.end(r.body);
 }).listen(PUERTO, () => console.log(`GC-6 local en http://localhost:${PUERTO}${PREFIJO} (identidad por encabezados, solo desarrollo)`));

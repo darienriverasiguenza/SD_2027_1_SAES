@@ -1,5 +1,30 @@
 // Utilidades de prueba: repositorio en memoria (misma interfaz que repositorio/mariadb.js),
-// cliente GC-5 falso y constructor de eventos de API Gateway HTTP (payload 2.0).
+// cliente GC-5 falso, las tres Lambdas de GC-6 y constructor de eventos de API Gateway HTTP (payload 2.0).
+
+import { crearHandler } from '../src/lib/http.js';
+import { buscarOperacion } from '../src/lib/contrato.js';
+import { crearEvaluacionesService } from '../src/servicios/evaluaciones.js';
+import { crearCalificacionesService } from '../src/servicios/calificaciones.js';
+import { crearResultadosService } from '../src/servicios/resultados.js';
+
+// Clase de servicio de cada Lambda (= tag del contrato), igual que en src/handlers/
+export const SERVICIOS = {
+  Evaluaciones: crearEvaluacionesService,
+  Calificaciones: crearCalificacionesService,
+  Resultados: crearResultadosService,
+};
+
+// Las tres Lambdas con las mismas dependencias en memoria. Cada evento va a la Lambda de su
+// tag, como lo hace API Gateway con las rutas del template.
+export function crearLambdas(deps) {
+  const lambdas = Object.fromEntries(
+    Object.entries(SERVICIOS).map(([tag, crear]) => {
+      const servicio = crear(deps);
+      return [tag, crearHandler(() => servicio, { tag })];
+    }),
+  );
+  return (evento) => lambdas[buscarOperacion(evento.routeKey)?.tag ?? 'Evaluaciones'](evento);
+}
 
 export function crearRepositorioMemoria() {
   const t = { evaluaciones: [], calificaciones: [], solicitudes: [], consolidaciones: [], resultados: [] };

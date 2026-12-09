@@ -6,24 +6,30 @@
 | Lenguaje / Runtime | Node.js 22 · `nodejs22.x` |
 | Contrato | [`docs/contratos/GC-6_EvaluacionCalificaciones.json`](../../docs/contratos/GC-6_EvaluacionCalificaciones.json) |
 | Esquema de BD | `gc6` ([`database/001_gc6_evaluacion.sql`](../../database/001_gc6_evaluacion.sql)) |
-| Función en el template | `Gc6EvaluacionFunction` (sección `# --- GC-6 ...` de `infrastructure/template.yaml`) |
+| Funciones en el template | `Gc6EvaluacionesFunction` · `Gc6CalificacionesFunction` · `Gc6ResultadosFunction` (sección `# --- GC-6 ...` de `infrastructure/template.yaml`) |
 
-Una sola Lambda atiende las 11 rutas del contrato. Por dentro, cada operación la resuelve su clase
-de servicio del diagrama de clases:
+GC-6 se despliega como **tres Lambdas**, una por clase de servicio del diagrama de clases (el `tag` de
+cada operación en el contrato). Las tres usan el código de esta carpeta y el esquema `gc6`; cada una
+solo atiende sus rutas (si le llega otra responde `404`).
 
-| Clase | Operaciones |
-|---|---|
-| `EvaluacionesService` | `POST /evaluaciones` · `GET /evaluaciones` · `PATCH /evaluaciones/{idEvaluacion}/acta` |
-| `CalificacionesService` | `GET` y `PUT /evaluaciones/{idEvaluacion}/calificaciones[/{boleta}]` · `POST`, `GET` y `PATCH /solicitudes-correccion` |
-| `ResultadosService` | `POST /consolidaciones` · `PATCH /consolidaciones/{id}/publicacion` · `GET /alumnos/{boleta}/calificaciones` |
+| Lambda | Clase | Operaciones |
+|---|---|---|
+| `Gc6EvaluacionesFunction` | `EvaluacionesService` | `POST /evaluaciones` · `GET /evaluaciones` · `PATCH /evaluaciones/{idEvaluacion}/acta` |
+| `Gc6CalificacionesFunction` | `CalificacionesService` | `GET` y `PUT /evaluaciones/{idEvaluacion}/calificaciones[/{boleta}]` · `POST`, `GET` y `PATCH /solicitudes-correccion` |
+| `Gc6ResultadosFunction` | `ResultadosService` | `POST /consolidaciones` · `PATCH /consolidaciones/{id}/publicacion` · `GET /alumnos/{boleta}/calificaciones` |
+
+> El README principal pide una Lambda por GC; GC-6 usa tres por sugerencia del profesor.
+> Medido en local, dividir no cambia el tiempo de respuesta con la Lambda encendida; cada Lambda
+> compila solo los validadores de sus rutas.
 
 ## Qué hay aquí
 
 ```
-src/handler.js            entrada de la Lambda (Handler: src/handler.handler)
-src/lib/http.js           busca la operación en el contrato por routeKey, revisa el rol
+src/handlers/             entrada de cada Lambda (Handler: src/handlers/<evaluaciones|calificaciones|resultados>.handler)
+src/lib/http.js           busca la operación en el contrato por routeKey (otra Lambda → 404), revisa el rol
                           (cognito:groups vs x-roles → 403) y valida ruta, query y cuerpo (→ 400)
-src/lib/contrato.js       carga contrato/GC-6_EvaluacionCalificaciones.json (copia del de docs/contratos)
+src/lib/contrato.js       carga contrato/GC-6_EvaluacionCalificaciones.json (copia del de docs/contratos);
+                          compila cada validador la primera vez que se usa
 src/servicios/            reglas del diagrama de secuencia de GC-6, una clase por archivo
 src/repositorio/          consultas a MariaDB (esquema gc6)
 src/clientes/gc5.js       GET /inscripciones?idGrupo de GC-5 (inscritos del grupo)
@@ -44,10 +50,11 @@ local/                    servidor para probar en tu máquina con MariaDB
 ```bash
 cd services/gc-6-evaluacion
 npm install
-npm test                     # contrato, roles, validación, flujo completo y los ejemplos de events/
+npm test                     # contrato, roles, validación, flujo completo, ejemplos de events/
+                             # y que cada Lambda del template tenga las rutas de su clase
 
 cd ../../infrastructure
-sam build Gc6EvaluacionFunction
+sam build Gc6EvaluacionesFunction     # o Gc6CalificacionesFunction / Gc6ResultadosFunction
 ```
 
 ### En tu máquina con MariaDB (opcional, con Docker)
@@ -68,6 +75,8 @@ curl -X POST localhost:3006/api/v1/evaluaciones \
 
 ## En AWS
 
-- Variables (del template): `DB_PARAM_PREFIX=/saes/db` (global), `DB_NAME=gc6` y `GC5_API_URL` (la misma `SaesApi`).
+- Variables (del template): `DB_PARAM_PREFIX=/saes/db` (global), `DB_NAME=gc6` y, en Evaluaciones y
+  Calificaciones, `GC5_API_URL` (la misma `SaesApi`). Resultados no consulta a GC-5.
+- Logs en CloudWatch: un grupo por Lambda (`/aws/lambda/saes-dev-Gc6EvaluacionesFunction-…`, etc.).
 - Host, usuario y contraseña se leen de Parameter Store (`/saes/db/host`, `/saes/db/user`, `/saes/db/password`).
 - Antes del primer despliegue hay que crear las tablas: `mariadb -h <host> -u saes_app -p --ssl gc6 < database/001_gc6_evaluacion.sql`.

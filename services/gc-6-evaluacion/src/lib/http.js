@@ -1,6 +1,6 @@
 // Convierte un servicio (objeto { operationId: función }) en un handler de Lambda para
 // API Gateway HTTP (payload 2.0). Por cada petición:
-//   1. busca la operación del contrato por routeKey
+//   1. busca la operación del contrato por routeKey; si es de otra Lambda (otro tag) → 404
 //   2. exige token (401) y que el rol esté en x-roles (403)
 //   3. valida ruta, query y cuerpo contra el contrato (400)
 //   4. llama al método del servicio y responde { status, cuerpo }
@@ -46,11 +46,14 @@ function leerCuerpo(evento) {
   }
 }
 
-export function crearHandler(obtenerServicio) {
+// tag: clase de servicio que atiende esta Lambda (Evaluaciones, Calificaciones o Resultados).
+export function crearHandler(obtenerServicio, { tag } = {}) {
   return async (evento) => {
     try {
       const op = buscarOperacion(evento.routeKey);
-      if (!op) return responder(404, { codigo: 'RUTA_NO_ENCONTRADA', mensaje: `Sin operación para ${evento.routeKey}`, campos: [] });
+      if (!op || (tag && op.tag !== tag)) {
+        return responder(404, { codigo: 'RUTA_NO_ENCONTRADA', mensaje: `Sin operación para ${evento.routeKey}`, campos: [] });
+      }
 
       const quien = identidad(evento);
       if (!quien) throw noAutenticado();

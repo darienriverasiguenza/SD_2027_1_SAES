@@ -47,6 +47,12 @@ function esquemaParametros(parametros, ubicacion) {
   };
 }
 
+// Los validadores se compilan la primera vez que se usan: cada Lambda compila solo los de sus rutas.
+const alUsar = (compilar) => {
+  let validador;
+  return () => (validador ??= compilar());
+};
+
 // Índice "MÉTODO /ruta" → operación
 const operaciones = new Map();
 for (const [ruta, item] of Object.entries(contrato.paths)) {
@@ -54,15 +60,18 @@ for (const [ruta, item] of Object.entries(contrato.paths)) {
     if (metodo === 'parameters') continue;
     const parametros = [...(item.parameters || []), ...(op.parameters || [])].map(resolverParametro);
     const cuerpo = op.requestBody?.content?.['application/json']?.schema;
+    const validarRuta = alUsar(() => ajvParametros.compile(esquemaParametros(parametros, 'path')));
+    const validarQuery = alUsar(() => ajvParametros.compile(esquemaParametros(parametros, 'query')));
+    const validarCuerpo = cuerpo ? alUsar(() => ajvCuerpo.compile(reescribirRefs(cuerpo))) : () => null;
     operaciones.set(`${metodo.toUpperCase()} ${ruta}`, {
       operationId: op.operationId,
-      tag: (op.tags || [])[0], // Evaluaciones | Calificaciones | Resultados → clase de servicio / Lambda
+      tag: (op.tags || [])[0], // Evaluaciones | Calificaciones | Resultados → clase de servicio y Lambda
       metodo: metodo.toUpperCase(),
       ruta,
       roles: op['x-roles'] || [],
-      validarRuta: ajvParametros.compile(esquemaParametros(parametros, 'path')),
-      validarQuery: ajvParametros.compile(esquemaParametros(parametros, 'query')),
-      validarCuerpo: cuerpo ? ajvCuerpo.compile(reescribirRefs(cuerpo)) : null,
+      get validarRuta() { return validarRuta(); },
+      get validarQuery() { return validarQuery(); },
+      get validarCuerpo() { return validarCuerpo(); },
     });
   }
 }

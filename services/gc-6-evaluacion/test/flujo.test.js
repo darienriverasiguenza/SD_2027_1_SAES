@@ -3,11 +3,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crearHandler } from '../src/lib/http.js';
 import { buscarOperacion, erroresDeRespuesta } from '../src/lib/contrato.js';
-import { crearServicioGc6 } from '../src/handler.js';
 import { calcularResultados } from '../src/servicios/resultados.js';
-import { crearRepositorioMemoria, crearGC5Falso, evento, leer } from './apoyo.js';
+import { crearRepositorioMemoria, crearGC5Falso, crearLambdas, evento, leer } from './apoyo.js';
 
 const respuestasRevisadas = new Set();
 process.on('exit', () => console.log(`# respuestas validadas contra el contrato: ${respuestasRevisadas.size} combinaciones operación·código`));
@@ -18,9 +16,8 @@ const INSCRITOS = [
 ];
 
 function crearApi() {
-  // La misma Lambda única que se despliega (Gc6EvaluacionFunction), con dependencias en memoria
-  const servicio = crearServicioGc6({ repo: crearRepositorioMemoria(), gc5: crearGC5Falso(INSCRITOS) });
-  const lambda = crearHandler(() => servicio);
+  // Las tres Lambdas que se despliegan, compartiendo la misma base de datos (en memoria)
+  const lambda = crearLambdas({ repo: crearRepositorioMemoria(), gc5: crearGC5Falso(INSCRITOS) });
   return async (routeKey, opciones) => {
     const op = buscarOperacion(routeKey);
     const r = leer(await lambda(evento(routeKey, opciones)));

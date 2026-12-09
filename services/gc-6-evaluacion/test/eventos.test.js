@@ -1,13 +1,11 @@
-// Corre cada ejemplo de events/ (uno por ruta del contrato) contra la Lambda, con datos
-// de prueba en memoria, y revisa el código esperado y que la respuesta cumpla el contrato.
+// Corre cada ejemplo de events/ (uno por ruta del contrato) contra la Lambda que atiende esa
+// ruta, con datos de prueba en memoria, y revisa el código esperado y que la respuesta cumpla el contrato.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { crearHandler } from '../src/lib/http.js';
 import { buscarOperacion, listarOperaciones, erroresDeRespuesta } from '../src/lib/contrato.js';
-import { crearServicioGc6 } from '../src/handler.js';
-import { crearRepositorioMemoria, crearGC5Falso, leer } from './apoyo.js';
+import { crearRepositorioMemoria, crearGC5Falso, crearLambdas, leer } from './apoyo.js';
 
 const DIR = new URL('../events/', import.meta.url);
 const ESPERADO = {
@@ -39,7 +37,7 @@ async function lambdaConDatos() {
   repo.tablas.evaluaciones[1].estadoActa = 'CERRADA';
   await repo.crearSolicitud({ idEvaluacion: 2, boleta: '2027630002', calificacionAnterior: 5, calificacionNueva: 6, motivo: 'Suma mal hecha', solicitadaPor: 'D0001' });
   await repo.crearConsolidacion({ periodo: '2027-1', claveMateria: 'C101', totalAlumnos: 2 }, []);
-  return crearHandler(() => crearServicioGc6({ repo, gc5: crearGC5Falso(inscritos) }));
+  return crearLambdas({ repo, gc5: crearGC5Falso(inscritos) });
 }
 
 const archivos = readdirSync(DIR).filter((f) => f.endsWith('.json'));
