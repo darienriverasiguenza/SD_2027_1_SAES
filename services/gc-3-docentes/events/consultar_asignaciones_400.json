@@ -1,0 +1,17 @@
+{
+  "routeKey": "GET /api/v1/asignaciones",
+  "rawPath": "/api/v1/asignaciones",
+  "queryStringParameters": {
+    "idDocente": "abc"
+  },
+  "requestContext": {
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "sub": "1001",
+          "cognito:groups": "[Administrador]"
+        }
+      }
+    }
+  }
+}

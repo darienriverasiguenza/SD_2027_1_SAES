@@ -1,0 +1,20 @@
+{
+    "version": "2.0",
+    "routeKey": "POST /api/v1/asignaciones",
+    "rawPath": "/api/v1/asignaciones",
+    "requestContext": {
+        "http": {
+            "method": "POST",
+            "path": "/api/v1/asignaciones"
+        },
+        "authorizer": {
+            "jwt": {
+                "claims": {
+                    "cognito:groups": "Administrador"
+                }
+            }
+        }
+    },
+    "body": "{\"idDocente\":10,\"claveMateria\":\"MAT01\",\"idGrupo\":0}",
+    "isBase64Encoded": false
+}
