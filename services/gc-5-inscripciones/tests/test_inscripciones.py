@@ -97,6 +97,17 @@ def test_alumno_no_puede_listar_por_grupo(entorno):
     assert s == 403
 
 
+def test_docente_solo_consulta_por_grupo(entorno):
+    llamar("realizar_inscripcion", evento("POST", cuerpo={"boleta": ANA, "periodo": "2027-1", "grupos": [1]}))
+    docente = {"usuario": "D000123", "grupos": "[Docente]"}
+    s, c = llamar("consultar_inscripciones", evento(query={"boleta": ANA}, **docente))
+    assert s == 403 and c["codigo"] == "SIN_PERMISO"
+    s, lista = llamar("consultar_inscripciones", evento(query={"idGrupo": "1"}, **docente))
+    assert s == 200 and [i["boleta"] for i in lista] == [ANA]
+    s, lista = llamar("consultar_inscripciones", evento(query={"boleta": ANA}, usuario="A1", grupos="[Docente Administrador]"))
+    assert s == 200 and len(lista) == 1  # si también es Administrador, sí puede
+
+
 def test_consultar_sin_filtros_es_400(entorno):
     s, _ = llamar("consultar_inscripciones", evento(query=None, grupos="[Administrador]"))
     assert s == 400

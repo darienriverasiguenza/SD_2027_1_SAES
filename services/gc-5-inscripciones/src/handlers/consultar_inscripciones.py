@@ -1,5 +1,6 @@
 """GET /api/v1/inscripciones?boleta=|idGrupo=&periodo=   (Alumno, Docente, Administrador, Servicio GC-6)
-- Alumno: solo su boleta.  - Docente/GC-6: por idGrupo (lista de captura de calificaciones).
+- Alumno: solo su boleta.  - Docente/GC-6: por idGrupo (lista de captura de calificaciones);
+  un Docente sin idGrupo recibe 403, no puede ver la carga de un alumno por boleta.
 """
 from gc5 import contexto, seguridad
 from gc5.entrada import Campos
@@ -21,6 +22,10 @@ def handler(event, usuario):
         if boleta is None:
             raise ErrorApi(403, "SIN_PERMISO", "Un alumno solo puede consultar por su boleta.")
         seguridad.exigir_dueno(usuario, boleta)
+
+    # El docente solo arma listas de su grupo (captura de calificaciones), no la carga de un alumno.
+    if usuario.es(DOCENTE) and not usuario.roles & {ADMINISTRADOR, SERVICIO} and id_grupo is None:
+        raise ErrorApi(403, "SIN_PERMISO", "Un docente solo puede consultar por grupo (idGrupo).")
 
     lista = contexto.repo().listar_inscripciones(boleta=boleta, id_grupo=id_grupo, periodo=periodo)
     return respuesta(200, lista)
