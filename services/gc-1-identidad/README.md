@@ -6,20 +6,20 @@
 | Lenguaje / Runtime | Node.js 24 · `nodejs24.x` (x86_64, como los demás GC). Sin dependencias: el runtime ya trae el AWS SDK v3 |
 | Contrato | [`docs/contratos/GC-1_IdentidadAcceso.json`](../../docs/contratos/GC-1_IdentidadAcceso.json) |
 | Esquema de BD | `gc1` (todavía sin uso, ver *Pendiente*) |
-| Función en el template | `Gc1IdentidadFunction` (sección `# --- GC-1 ...` de `infrastructure/template.yaml`) |
+| Lambdas en el template | Una por funcionalidad (sección `# --- GC-1 ...` de `infrastructure/template.yaml`) |
 
 ## Qué hace
 
-Una sola Lambda atiende todas las rutas de GC-1 contra el User Pool `saes-usuarios`. Las altas de cuentas **no** son de GC-1: los alumnos los da de alta GC-2 (`POST /api/v1/alumnos`).
+Hay **una Lambda por funcionalidad**; todas comparten esta carpeta y trabajan contra el User Pool `saes-usuarios`. Las altas de cuentas **no** son de GC-1: los alumnos los da de alta GC-2 (`POST /api/v1/alumnos`).
 
-| Ruta | Token | Qué hace |
-|---|---|---|
-| `POST /api/v1/auth/login` | no | Inicia sesión con `{ numeroCuenta, contrasena }`. Devuelve `accessToken`, `idToken`, `expiraEn` (1800 s), `grupos`, `rol`, `rutaInicio` y `permisos` |
-| `POST /api/v1/auth/nueva-contrasena` | no | Primer ingreso: si el login respondió `{ desafio: "NUEVA_CONTRASENA", sesion }`, define la contraseña nueva y entrega la sesión |
-| `POST /api/v1/auth/recuperacion` | no | `{ numeroCuenta }` → Cognito manda un código al correo verificado de la cuenta. Responde `202` exista o no la cuenta |
-| `POST /api/v1/auth/recuperacion/confirmar` | no | `{ numeroCuenta, codigo, contrasenaNueva }` → cambia la contraseña |
-| `GET /api/v1/auth/me` | sí | Rol, ruta de inicio y permisos del token (para recargar la página sin volver a iniciar sesión) |
-| `GET /api/v1/roles` | sí, Administrador | Roles y sus permisos |
+| Lambda | Handler | Ruta | Token | Qué hace |
+|---|---|---|---|---|
+| `Gc1IniciarSesionFunction` | `src/handlers/iniciar-sesion` | `POST /api/v1/auth/login` | no | Inicia sesión con `{ numeroCuenta, contrasena }`. Devuelve `accessToken`, `idToken`, `expiraEn` (1800 s), `grupos`, `rol`, `rutaInicio` y `permisos` |
+| `Gc1NuevaContrasenaFunction` | `src/handlers/nueva-contrasena` | `POST /api/v1/auth/nueva-contrasena` | no | Primer ingreso: si el login respondió `{ desafio: "NUEVA_CONTRASENA", sesion }`, define la contraseña nueva y entrega la sesión |
+| `Gc1SolicitarRecuperacionFunction` | `src/handlers/solicitar-recuperacion` | `POST /api/v1/auth/recuperacion` | no | `{ numeroCuenta }` → Cognito manda un código al correo verificado de la cuenta. Responde `202` exista o no la cuenta |
+| `Gc1ConfirmarRecuperacionFunction` | `src/handlers/confirmar-recuperacion` | `POST /api/v1/auth/recuperacion/confirmar` | no | `{ numeroCuenta, codigo, contrasenaNueva }` → cambia la contraseña |
+| `Gc1ObtenerSesionFunction` | `src/handlers/obtener-sesion` | `GET /api/v1/auth/me` | sí | Rol, ruta de inicio y permisos del token (para recargar la página sin volver a iniciar sesión) |
+| `Gc1ConsultarRolesFunction` | `src/handlers/consultar-roles` | `GET /api/v1/roles` | sí, Administrador | Roles y sus permisos |
 
 - **Número de cuenta:** 10 dígitos, el mismo formato que la boleta de GC-2 (`AAAA` + 2 dígitos + consecutivo de 4, ej. `2027350001`). Es el `username` de Cognito.
 - **Sesión de 30 minutos:** el Access Token y el ID Token duran 30 min y el login no entrega Refresh Token; al vencer, el portal vuelve a pedir el login. El portal manda `Authorization: Bearer <accessToken>` a todas las rutas del SAES; API Gateway lo valida y cada GC revisa `cognito:groups`.
@@ -41,15 +41,16 @@ const sesion = await r.json();          // { accessToken, rol, rutaInicio, permi
 ## Estructura
 
 ```
-src/index.mjs          handler: conecta las rutas con Cognito
-src/rutas.mjs          enrutador por routeKey (no usa el SDK: se prueba sin AWS)
+src/handlers/*.mjs     un handler por Lambda: cada uno ejecuta SOLO su operación
+src/operaciones.mjs    operación -> ruta y función, con el manejo de errores común (no usa el SDK: se prueba sin AWS)
+src/cognito.mjs        cliente de Cognito (solo lo cargan las 4 Lambdas de autenticación)
 src/autenticacion.mjs  login, primer ingreso y recuperación de contraseña
 src/sesion.mjs         GET /auth/me
 src/roles.mjs          GET /roles
 src/permisos.mjs       permisos y pantalla de inicio por rol (fijos por ahora)
 src/comun.mjs          claims, grupos, respuestas y errores
 events/                peticiones de ejemplo (formato HTTP API 2.0)
-test/                  pruebas con node:test
+test/                  pruebas con node:test (operaciones y una Lambda por funcionalidad)
 scripts/crear-primer-admin.ps1
 ```
 
@@ -62,7 +63,7 @@ cd services/gc-1-identidad
 npm test
 ```
 
-Con SAM: `cd infrastructure && sam build Gc1IdentidadFunction`.
+Con SAM: `cd infrastructure && sam build Gc1IniciarSesionFunction` (o el nombre de cualquier Lambda de la tabla).
 
 ## Primer Administrador (una sola vez, después del primer despliegue)
 

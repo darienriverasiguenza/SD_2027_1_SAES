@@ -5,7 +5,7 @@
 //   POST /api/v1/auth/recuperacion             { numeroCuenta }                            (manda codigo al correo)
 //   POST /api/v1/auth/recuperacion/confirmar   { numeroCuenta, codigo, contrasenaNueva }
 //
-// "servicios" encapsula las llamadas a Cognito (ver index.mjs); asi se prueba sin AWS.
+// "servicios" encapsula las llamadas a Cognito (ver cognito.mjs); asi se prueba sin AWS.
 
 import { error, normalizarGrupos, respuesta, rolDeGrupos } from './comun.mjs';
 import { ROLES_PERMISOS } from './permisos.mjs';

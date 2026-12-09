@@ -83,26 +83,71 @@ Resources:
 
   # ============ Modulos: cada equipo agrega aqui su Lambda (ver README > "Agregar tu Lambda") ============
   # --- GC-1 Identidad y acceso ---
-  # Inicio de sesion con numero de cuenta y contrasena, primer ingreso, recuperacion de
-  # contrasena por correo, sesion (/auth/me) y roles. Las rutas /auth/login, /auth/nueva-contrasena
-  # y /auth/recuperacion* son publicas (aun no hay token); las demas exigen el Access Token.
-  # Sin permisos IAM extra: InitiateAuth, ForgotPassword, etc. son APIs publicas de Cognito.
-  Gc1IdentidadFunction:
+  # Una Lambda por funcionalidad; todas comparten services/gc-1-identidad/ (Node.js 24, incluye el AWS SDK v3).
+  # Las 4 de autenticacion son publicas (aun no hay token) y llaman a Cognito con el App Client:
+  # InitiateAuth, ForgotPassword, etc. son APIs publicas, asi que no necesitan permisos IAM extra.
+  Gc1IniciarSesionFunction: # POST /api/v1/auth/login
     Type: AWS::Serverless::Function
     Properties:
-      Description: GC-1 Identidad y acceso (login, recuperacion de contrasena, sesion y roles)
-      Runtime: nodejs24.x # incluye el AWS SDK v3: sin dependencias que instalar
+      Description: GC-1 Inicio de sesion con numero de cuenta y contrasena
+      Runtime: nodejs24.x
       CodeUri: ../services/gc-1-identidad/
-      Handler: src/index.handler
-      Environment:
-        Variables:
-          USER_POOL_CLIENT_ID: !Ref SaesWebClient
+      Handler: src/handlers/iniciar-sesion.handler
+      Environment: { Variables: { USER_POOL_CLIENT_ID: !Ref SaesWebClient } }
       Events:
         IniciarSesion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/auth/login, Method: POST, Auth: { Authorizer: NONE } } }
+
+  Gc1NuevaContrasenaFunction: # POST /api/v1/auth/nueva-contrasena
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GC-1 Contrasena nueva en el primer ingreso
+      Runtime: nodejs24.x
+      CodeUri: ../services/gc-1-identidad/
+      Handler: src/handlers/nueva-contrasena.handler
+      Environment: { Variables: { USER_POOL_CLIENT_ID: !Ref SaesWebClient } }
+      Events:
         NuevaContrasena: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/auth/nueva-contrasena, Method: POST, Auth: { Authorizer: NONE } } }
+
+  Gc1SolicitarRecuperacionFunction: # POST /api/v1/auth/recuperacion
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GC-1 Solicitar codigo de recuperacion de contrasena
+      Runtime: nodejs24.x
+      CodeUri: ../services/gc-1-identidad/
+      Handler: src/handlers/solicitar-recuperacion.handler
+      Environment: { Variables: { USER_POOL_CLIENT_ID: !Ref SaesWebClient } }
+      Events:
         SolicitarRecuperacion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/auth/recuperacion, Method: POST, Auth: { Authorizer: NONE } } }
+
+  Gc1ConfirmarRecuperacionFunction: # POST /api/v1/auth/recuperacion/confirmar
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GC-1 Confirmar recuperacion de contrasena
+      Runtime: nodejs24.x
+      CodeUri: ../services/gc-1-identidad/
+      Handler: src/handlers/confirmar-recuperacion.handler
+      Environment: { Variables: { USER_POOL_CLIENT_ID: !Ref SaesWebClient } }
+      Events:
         ConfirmarRecuperacion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/auth/recuperacion/confirmar, Method: POST, Auth: { Authorizer: NONE } } }
+
+  Gc1ObtenerSesionFunction: # GET /api/v1/auth/me
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GC-1 Rol, permisos y pantalla de inicio del token
+      Runtime: nodejs24.x
+      CodeUri: ../services/gc-1-identidad/
+      Handler: src/handlers/obtener-sesion.handler
+      Events:
         ObtenerSesion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/auth/me, Method: GET } }
+
+  Gc1ConsultarRolesFunction: # GET /api/v1/roles
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GC-1 Roles y permisos (Administrador)
+      Runtime: nodejs24.x
+      CodeUri: ../services/gc-1-identidad/
+      Handler: src/handlers/consultar-roles.handler
+      Events:
         ConsultarRoles: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/roles, Method: GET } }
 
   # --- GC-2 Gestion de alumnos ---

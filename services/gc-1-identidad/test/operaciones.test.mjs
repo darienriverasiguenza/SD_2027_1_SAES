@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { atender } from '../src/rutas.mjs';
+import { atender, OPERACIONES } from '../src/operaciones.mjs';
 
 const evento = (nombre) =>
   JSON.parse(readFileSync(new URL(`../events/${nombre}.json`, import.meta.url), 'utf8'));
