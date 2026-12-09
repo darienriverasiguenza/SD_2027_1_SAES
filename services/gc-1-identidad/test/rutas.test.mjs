@@ -26,7 +26,7 @@ function serviciosFalsos({ fallaGrupo = false } = {}) {
     listarGrupo: async (grupo) => ({
       Users: [{
         Username: '2027200001',
-        Attributes: [{ Name: 'name', Value: 'Luis' }, { Name: 'family_name', Value: 'Pérez' }],
+        Attributes: [{ Name: 'given_name', Value: 'Luis' }, { Name: 'family_name', Value: 'Pérez' }],
         UserStatus: 'FORCE_CHANGE_PASSWORD',
         Enabled: true,
         UserCreateDate: '2027-01-10T00:00:00Z',
@@ -149,7 +149,7 @@ test('ruta desconocida responde 404', async () => {
 test('número de cuenta: AAAA + dígito de rol + 5 dígitos', async () => {
   const s = { siguienteConsecutivo: async () => 42 };
   assert.equal(await generarNumeroCuenta('Docente', s, 2027), '2027200042');
-  assert.equal(await generarNumeroCuenta('Administrador', s, 2027), '2027300042');
+  assert.equal(await generarNumeroCuenta('Administrador', s, 2027), '2027900042');
   await assert.rejects(generarNumeroCuenta('Alumno', { siguienteConsecutivo: async () => 100000 }, 2027));
 });
 

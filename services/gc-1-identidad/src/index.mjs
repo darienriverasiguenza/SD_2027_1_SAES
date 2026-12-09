@@ -25,7 +25,7 @@ const servicios = {
       // El usuario aun no tiene correo: el admin entrega los datos en persona.
       MessageAction: 'SUPPRESS',
       UserAttributes: [
-        { Name: 'name', Value: nombre },
+        { Name: 'given_name', Value: nombre },
         { Name: 'family_name', Value: apellidos },
       ],
     })),
