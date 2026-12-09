@@ -1,0 +1,19 @@
+{
+  "version": "2.0",
+  "routeKey": "PUT /api/v1/grupos/{id}/horario",
+  "isBase64Encoded": false,
+  "requestContext": {
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "token_use": "access",
+          "cognito:groups": "Administrador"
+        }
+      }
+    }
+  },
+  "pathParameters": {
+    "id": "42"
+  },
+  "body": "{\"sesiones\": [{\"dia\": \"LUNES\", \"horaInicio\": \"07:00\", \"horaFin\": \"08:30\", \"aula\": \"2105\"}]}"
+}

@@ -1,0 +1,15 @@
+{
+  "version": "2.0",
+  "routeKey": "GET /api/v1/materias",
+  "isBase64Encoded": false,
+  "requestContext": {
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "token_use": "access",
+          "cognito:groups": "Alumno"
+        }
+      }
+    }
+  }
+}
