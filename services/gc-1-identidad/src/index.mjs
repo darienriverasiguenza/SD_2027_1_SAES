@@ -1,59 +1,46 @@
 // Lambda GC-1 · Identidad y acceso (Handler: src/index.handler).
-// Conecta las rutas con Cognito y DynamoDB. El runtime nodejs24.x ya trae
-// el AWS SDK v3, por eso no hay dependencias en package.json.
+// Conecta las rutas con Cognito. El runtime nodejs24.x ya trae el AWS SDK v3,
+// por eso no hay dependencias en package.json.
+//
+// InitiateAuth, RespondToAuthChallenge, ForgotPassword y ConfirmForgotPassword son
+// APIs publicas de Cognito (se autorizan con el App Client), asi que la Lambda
+// no necesita permisos IAM sobre el User Pool.
 
 import {
   CognitoIdentityProviderClient,
-  AdminCreateUserCommand,
-  AdminAddUserToGroupCommand,
-  AdminDeleteUserCommand,
-  ListUsersInGroupCommand,
+  InitiateAuthCommand,
+  RespondToAuthChallengeCommand,
+  ForgotPasswordCommand,
+  ConfirmForgotPasswordCommand,
 } from '@aws-sdk/client-cognito-identity-provider';
-import { DynamoDBClient, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
 import { atender } from './rutas.mjs';
 
-const { USER_POOL_ID, TABLA_CONTADORES } = process.env;
+const { USER_POOL_CLIENT_ID: ClientId } = process.env;
 const cognito = new CognitoIdentityProviderClient({});
-const dynamo = new DynamoDBClient({});
 
 const servicios = {
-  crearCuenta: ({ numeroCuenta, contrasenaTemporal, nombre, apellidos }) =>
-    cognito.send(new AdminCreateUserCommand({
-      UserPoolId: USER_POOL_ID,
-      Username: numeroCuenta,
-      TemporaryPassword: contrasenaTemporal,
-      // El usuario aun no tiene correo: el admin entrega los datos en persona.
-      MessageAction: 'SUPPRESS',
-      UserAttributes: [
-        { Name: 'given_name', Value: nombre },
-        { Name: 'family_name', Value: apellidos },
-      ],
+  iniciarSesion: (numeroCuenta, contrasena) =>
+    cognito.send(new InitiateAuthCommand({
+      ClientId,
+      AuthFlow: 'USER_PASSWORD_AUTH',
+      AuthParameters: { USERNAME: numeroCuenta, PASSWORD: contrasena },
     })),
 
-  agregarAGrupo: (numeroCuenta, grupo) =>
-    cognito.send(new AdminAddUserToGroupCommand({
-      UserPoolId: USER_POOL_ID, Username: numeroCuenta, GroupName: grupo,
+  nuevaContrasena: (numeroCuenta, contrasenaNueva, sesion) =>
+    cognito.send(new RespondToAuthChallengeCommand({
+      ClientId,
+      ChallengeName: 'NEW_PASSWORD_REQUIRED',
+      Session: sesion,
+      ChallengeResponses: { USERNAME: numeroCuenta, NEW_PASSWORD: contrasenaNueva },
     })),
 
-  borrarCuenta: (numeroCuenta) =>
-    cognito.send(new AdminDeleteUserCommand({ UserPoolId: USER_POOL_ID, Username: numeroCuenta })),
+  olvideContrasena: (numeroCuenta) =>
+    cognito.send(new ForgotPasswordCommand({ ClientId, Username: numeroCuenta })),
 
-  listarGrupo: (grupo, siguiente) =>
-    cognito.send(new ListUsersInGroupCommand({
-      UserPoolId: USER_POOL_ID, GroupName: grupo, Limit: 50, NextToken: siguiente || undefined,
+  confirmarRecuperacion: (numeroCuenta, codigo, contrasenaNueva) =>
+    cognito.send(new ConfirmForgotPasswordCommand({
+      ClientId, Username: numeroCuenta, ConfirmationCode: codigo, Password: contrasenaNueva,
     })),
-
-  // "ADD" de DynamoDB es atomico: dos administradores a la vez nunca reciben el mismo numero.
-  siguienteConsecutivo: async (clave) => {
-    const r = await dynamo.send(new UpdateItemCommand({
-      TableName: TABLA_CONTADORES,
-      Key: { pk: { S: clave } },
-      UpdateExpression: 'ADD consecutivo :uno',
-      ExpressionAttributeValues: { ':uno': { N: '1' } },
-      ReturnValues: 'UPDATED_NEW',
-    }));
-    return Number(r.Attributes.consecutivo.N);
-  },
 };
 
 export const handler = (event) => atender(event, servicios);

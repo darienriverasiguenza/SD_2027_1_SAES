@@ -1,7 +1,7 @@
 {
   "name": "saes-gc-1-identidad",
   "version": "1.0.0",
-  "description": "GC-1 Identidad y acceso: sesion, roles y alta de usuarios (Cognito)",
+  "description": "GC-1 Identidad y acceso: inicio de sesion, recuperacion de contrasena, sesion y roles (Cognito)",
   "private": true,
   "type": "module",
   "engines": {

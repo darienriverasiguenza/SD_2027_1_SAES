@@ -19,16 +19,23 @@ export function claimsDe(event) {
  * por ejemplo "[Administrador]" o "[Alumno Docente]"; en pruebas pueden ser arreglo.
  */
 export function gruposDe(event) {
-  const g = claimsDe(event)['cognito:groups'];
+  return normalizarGrupos(claimsDe(event)['cognito:groups']);
+}
+
+export function normalizarGrupos(g) {
   if (!g) return [];
   if (Array.isArray(g)) return g;
   return String(g).replace(/[[\]]/g, '').split(/[,\s]+/).filter(Boolean);
 }
 
+/** Rol principal segun una lista de grupos, o null si no hay ningun grupo del SAES. */
+export function rolDeGrupos(grupos) {
+  return PRIORIDAD.find((r) => grupos.includes(r)) ?? null;
+}
+
 /** Rol principal del usuario o null si no pertenece a ningun grupo del SAES. */
 export function rolDe(event) {
-  const grupos = gruposDe(event);
-  return PRIORIDAD.find((r) => grupos.includes(r)) ?? null;
+  return rolDeGrupos(gruposDe(event));
 }
 
 /** true si alguno de los grupos del usuario esta en x-roles de la operacion. */

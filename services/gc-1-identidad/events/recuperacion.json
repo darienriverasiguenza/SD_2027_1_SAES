@@ -1,0 +1,9 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /api/v1/auth/recuperacion",
+  "rawPath": "/api/v1/auth/recuperacion",
+  "headers": { "content-type": "application/json" },
+  "requestContext": { "http": { "method": "POST", "path": "/api/v1/auth/recuperacion" } },
+  "body": "{\"numeroCuenta\":\"2027350001\"}",
+  "isBase64Encoded": false
+}

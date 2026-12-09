@@ -1,0 +1,9 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /api/v1/auth/login",
+  "rawPath": "/api/v1/auth/login",
+  "headers": { "content-type": "application/json" },
+  "requestContext": { "http": { "method": "POST", "path": "/api/v1/auth/login" } },
+  "body": "{\"numeroCuenta\":\"2027350001\",\"contrasena\":\"Contrasena123\"}",
+  "isBase64Encoded": false
+}
