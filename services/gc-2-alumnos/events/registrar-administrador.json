@@ -1,0 +1,13 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /api/v1/alumnos",
+  "rawPath": "/api/v1/alumnos",
+  "headers": {"content-type": "application/json"},
+  "requestContext": {
+    "http": {"method": "POST", "path": "/api/v1/alumnos"},
+    "authorizer": {"jwt": {"claims": {"username": "admin.prueba", "cognito:groups": "[Administrador]"}, "scopes": null}}
+  },
+  "pathParameters": null,
+  "body": "{\"nombre\":\"Ana\",\"primerApellido\":\"Lopez\",\"segundoApellido\":\"Ruiz\",\"curp\":\"LORA050101MDFPZNA1\",\"fechaNacimiento\":\"2005-01-01\",\"correo\":\"ana.lopez@ejemplo.com\"}",
+  "isBase64Encoded": false
+}

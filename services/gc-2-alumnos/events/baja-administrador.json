@@ -1,0 +1,13 @@
+{
+  "version": "2.0",
+  "routeKey": "PATCH /api/v1/alumnos/{boleta}/situacion",
+  "rawPath": "/api/v1/alumnos/2027350001/situacion",
+  "headers": {"content-type": "application/json"},
+  "requestContext": {
+    "http": {"method": "PATCH", "path": "/api/v1/alumnos/2027350001/situacion"},
+    "authorizer": {"jwt": {"claims": {"username": "admin.prueba", "cognito:groups": "[Administrador]"}, "scopes": null}}
+  },
+  "pathParameters": {"boleta": "2027350001"},
+  "body": "{\"situacionNueva\":\"BAJA_DEFINITIVA\",\"motivo\":\"Solicitud del alumno\"}",
+  "isBase64Encoded": false
+}
