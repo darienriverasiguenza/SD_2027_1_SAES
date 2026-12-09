@@ -1,0 +1,9 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /api/v1/auth/nueva-contrasena",
+  "rawPath": "/api/v1/auth/nueva-contrasena",
+  "headers": { "content-type": "application/json" },
+  "requestContext": { "http": { "method": "POST", "path": "/api/v1/auth/nueva-contrasena" } },
+  "body": "{\"numeroCuenta\":\"2027350001\",\"sesion\":\"<Session de Cognito>\",\"contrasenaNueva\":\"MiNuevaClave2027\"}",
+  "isBase64Encoded": false
+}

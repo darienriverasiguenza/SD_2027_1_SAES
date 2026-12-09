@@ -16,7 +16,7 @@ Cada equipo elige su lenguaje. **Al elegirlo, el líder llena su fila** (runtime
 
 | GC | Módulo | Líder (acceso AWS) | Lenguaje / `Runtime` | Carpeta | Recurso en el template |
 |---|---|---|---|---|---|
-| GC-1 | Identidad y acceso | TODO | TODO | `services/gc-1-identidad/` | `Gc1IdentidadFunction` |
+| GC-1 | Identidad y acceso | TODO | Node.js 24 / `nodejs24.x` | `services/gc-1-identidad/` | `Gc1IdentidadFunction` |
 | GC-2 | Gestión de alumnos | TODO | TODO | `services/gc-2-alumnos/` | `Gc2AlumnosFunction` |
 | GC-3 | Gestión de docentes | TODO | TODO | `services/gc-3-docentes/` | `Gc3DocentesFunction` |
 | GC-4 | Oferta académica | TODO | TODO | `services/gc-4-oferta/` | `Gc4OfertaFunction` |

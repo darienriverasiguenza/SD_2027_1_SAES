@@ -23,7 +23,7 @@ Resources:
       AdminCreateUserConfig:
         AllowAdminCreateUserOnly: true # sin auto-registro
       AutoVerifiedAttributes: [email]
-      AccountRecoverySetting:
+      AccountRecoverySetting: # "Olvide mi contrasena": el codigo llega al correo verificado de la cuenta
         RecoveryMechanisms:
           - Name: verified_email
             Priority: 1
@@ -42,9 +42,10 @@ Resources:
       ClientName: saes-portal-web
       UserPoolId: !Ref SaesUserPool
       GenerateSecret: false # app publica (SPA con Amplify)
-      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      # USER_PASSWORD_AUTH: login de GC-1 (POST /api/v1/auth/login) con numero de cuenta y contrasena.
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
       PreventUserExistenceErrors: ENABLED
-      AccessTokenValidity: 30
+      AccessTokenValidity: 30 # sesion de 30 minutos
       IdTokenValidity: 30
       RefreshTokenValidity: 30
       TokenValidityUnits:
@@ -82,6 +83,28 @@ Resources:
 
   # ============ Modulos: cada equipo agrega aqui su Lambda (ver README > "Agregar tu Lambda") ============
   # --- GC-1 Identidad y acceso ---
+  # Inicio de sesion con numero de cuenta y contrasena, primer ingreso, recuperacion de
+  # contrasena por correo, sesion (/auth/me) y roles. Las rutas /auth/login, /auth/nueva-contrasena
+  # y /auth/recuperacion* son publicas (aun no hay token); las demas exigen el Access Token.
+  # Sin permisos IAM extra: InitiateAuth, ForgotPassword, etc. son APIs publicas de Cognito.
+  Gc1IdentidadFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GC-1 Identidad y acceso (login, recuperacion de contrasena, sesion y roles)
+      Runtime: nodejs24.x # incluye el AWS SDK v3: sin dependencias que instalar
+      CodeUri: ../services/gc-1-identidad/
+      Handler: src/index.handler
+      Environment:
+        Variables:
+          USER_POOL_CLIENT_ID: !Ref SaesWebClient
+      Events:
+        IniciarSesion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/auth/login, Method: POST, Auth: { Authorizer: NONE } } }
+        NuevaContrasena: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/auth/nueva-contrasena, Method: POST, Auth: { Authorizer: NONE } } }
+        SolicitarRecuperacion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/auth/recuperacion, Method: POST, Auth: { Authorizer: NONE } } }
+        ConfirmarRecuperacion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/auth/recuperacion/confirmar, Method: POST, Auth: { Authorizer: NONE } } }
+        ObtenerSesion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/auth/me, Method: GET } }
+        ConsultarRoles: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/roles, Method: GET } }
+
   # --- GC-2 Gestion de alumnos ---
   # Una Lambda por endpoint; todas comparten services/gc-2-alumnos/ y cada una tiene solo los permisos que usa.
   Gc2RegistrarAlumnoFunction: # POST /alumnos · Alejandro Luna
