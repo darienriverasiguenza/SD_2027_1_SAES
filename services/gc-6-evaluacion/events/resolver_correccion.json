@@ -1,0 +1,32 @@
+{
+  "version": "2.0",
+  "routeKey": "PATCH /api/v1/solicitudes-correccion/{id}",
+  "rawPath": "/api/v1/solicitudes-correccion/1",
+  "rawQueryString": "",
+  "headers": {
+    "authorization": "Bearer <access-token-de-cognito>",
+    "content-type": "application/json"
+  },
+  "pathParameters": {
+    "id": "1"
+  },
+  "body": "{\"decision\":\"AUTORIZADA\",\"observaciones\":\"Procede\"}",
+  "isBase64Encoded": false,
+  "requestContext": {
+    "domainName": "<api-id>.execute-api.us-east-2.amazonaws.com",
+    "http": {
+      "method": "PATCH",
+      "path": "/api/v1/solicitudes-correccion/1"
+    },
+    "routeKey": "PATCH /api/v1/solicitudes-correccion/{id}",
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "username": "A0001",
+          "cognito:groups": "[Administrador]"
+        },
+        "scopes": null
+      }
+    }
+  }
+}

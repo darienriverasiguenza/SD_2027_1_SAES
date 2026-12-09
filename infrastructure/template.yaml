@@ -126,10 +126,147 @@ Resources:
         - { AttributeName: pk, KeyType: HASH }
 
   # --- GC-2 Gestion de alumnos ---
+  # Una Lambda por endpoint; todas comparten services/gc-2-alumnos/ y cada una tiene solo los permisos que usa.
+  Gc2RegistrarAlumnoFunction: # POST /alumnos · Alejandro Luna
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-2-alumnos/
+      Handler: app.registrar_alumno
+      Environment: { Variables: { DB_NAME: gc2, USER_POOL_ID: !Ref SaesUserPool } }
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+        - Statement:
+            - Effect: Allow
+              Action: [cognito-idp:AdminCreateUser, cognito-idp:AdminAddUserToGroup, cognito-idp:AdminDeleteUser]
+              Resource: !GetAtt SaesUserPool.Arn
+      Events:
+        RegistrarAlumno: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/alumnos, Method: POST } }
+
+  Gc2ConsultarAlumnosFunction: # GET /alumnos · Alejandro Ramos
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-2-alumnos/
+      Handler: app.consultar_alumnos
+      Environment: { Variables: { DB_NAME: gc2 } }
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+      Events:
+        ConsultarAlumnos: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/alumnos, Method: GET } }
+
+  Gc2ConsultarAlumnoFunction: # GET /alumnos/{boleta} · Paola Becerra
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-2-alumnos/
+      Handler: app.consultar_alumno
+      Environment: { Variables: { DB_NAME: gc2 } }
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+      Events:
+        ConsultarAlumno: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}", Method: GET } }
+
+  Gc2ActualizarAlumnoFunction: # PUT /alumnos/{boleta} · Karina
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-2-alumnos/
+      Handler: app.actualizar_alumno
+      Environment: { Variables: { DB_NAME: gc2, USER_POOL_ID: !Ref SaesUserPool } }
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+        - Statement:
+            - Effect: Allow
+              Action: [cognito-idp:AdminUpdateUserAttributes]
+              Resource: !GetAtt SaesUserPool.Arn
+      Events:
+        ActualizarAlumno: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}", Method: PUT } }
+
+  Gc2ConsultarExpedienteFunction: # GET /alumnos/{boleta}/expediente · Itzel Arroyo
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-2-alumnos/
+      Handler: app.consultar_expediente
+      Environment: { Variables: { DB_NAME: gc2 } }
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+      Events:
+        ConsultarExpediente: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}/expediente", Method: GET } }
+
+  Gc2ActualizarSituacionFunction: # PATCH /alumnos/{boleta}/situacion · Itzel Arroyo
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-2-alumnos/
+      Handler: app.actualizar_situacion
+      Environment: { Variables: { DB_NAME: gc2, USER_POOL_ID: !Ref SaesUserPool } }
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+        - Statement:
+            - Effect: Allow
+              Action: [cognito-idp:AdminDisableUser, cognito-idp:AdminEnableUser]
+              Resource: !GetAtt SaesUserPool.Arn
+      Events:
+        ActualizarSituacion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}/situacion", Method: PATCH } }
   # --- GC-3 Gestion de docentes ---
   # --- GC-4 Oferta academica ---
   # --- GC-5 Inscripciones ---
   # --- GC-6 Evaluacion y calificaciones ---
+  # Contrato: docs/contratos/GC-6_EvaluacionCalificaciones.json · esquema de BD gc6 · ver services/gc-6-evaluacion/README.md
+  # Tres Lambdas, una por clase de servicio (tag del contrato). Comparten código (CodeUri) y esquema gc6.
+  # GC-5 se llama por la misma API por la que llega la petición (domainName del evento). No poner
+  # ${SaesApi} en las variables: la API depende de estas Lambdas y se forma una dependencia circular.
+  Gc6EvaluacionesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs22.x
+      CodeUri: ../services/gc-6-evaluacion/
+      Handler: src/handlers/evaluaciones.handler
+      Environment:
+        Variables:
+          DB_NAME: gc6
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+      Events:
+        RegistrarEvaluacion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/evaluaciones, Method: POST } }
+        ConsultarEvaluaciones: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/evaluaciones, Method: GET } }
+        CerrarActa: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/evaluaciones/{idEvaluacion}/acta", Method: PATCH } }
+
+  Gc6CalificacionesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs22.x
+      CodeUri: ../services/gc-6-evaluacion/
+      Handler: src/handlers/calificaciones.handler
+      Environment:
+        Variables:
+          DB_NAME: gc6
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+      Events:
+        ConsultarListaCaptura: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/evaluaciones/{idEvaluacion}/calificaciones", Method: GET } }
+        AsignarCalificacion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/evaluaciones/{idEvaluacion}/calificaciones/{boleta}", Method: PUT } }
+        SolicitarCorreccion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/solicitudes-correccion, Method: POST } }
+        ConsultarSolicitudesCorreccion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/solicitudes-correccion, Method: GET } }
+        ResolverCorreccion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/solicitudes-correccion/{id}", Method: PATCH } }
+
+  Gc6ResultadosFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs22.x
+      CodeUri: ../services/gc-6-evaluacion/
+      Handler: src/handlers/resultados.handler
+      Environment:
+        Variables:
+          DB_NAME: gc6
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+      Events:
+        Consolidar: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/consolidaciones, Method: POST } }
+        PublicarResultados: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/consolidaciones/{id}/publicacion", Method: PATCH } }
+        ConsultarCalificaciones: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}/calificaciones", Method: GET } }
 
 Outputs:
   ApiUrl:
