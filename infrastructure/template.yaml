@@ -83,34 +83,89 @@ Resources:
   # ============ Modulos: cada equipo agrega aqui su Lambda (ver README > "Agregar tu Lambda") ============
   # --- GC-1 Identidad y acceso ---
   # --- GC-2 Gestion de alumnos ---
-  Gc2AlumnosFunction:
+  # Una Lambda por endpoint; todas comparten services/gc-2-alumnos/ y cada una tiene solo los permisos que usa.
+  Gc2RegistrarAlumnoFunction: # POST /alumnos · Alejandro Luna
     Type: AWS::Serverless::Function
     Properties:
       Runtime: python3.12
       CodeUri: ../services/gc-2-alumnos/
-      Handler: app.handler
-      Environment:
-        Variables:
-          DB_NAME: gc2
-          USER_POOL_ID: !Ref SaesUserPool
+      Handler: app.registrar_alumno
+      Environment: { Variables: { DB_NAME: gc2, USER_POOL_ID: !Ref SaesUserPool } }
       Policies:
         - SSMParameterReadPolicy: { ParameterName: saes/db/* }
-        - Statement: # GC-2 da de alta a los alumnos en Cognito, actualiza su correo/nombre y los desactiva en baja definitiva
+        - Statement:
             - Effect: Allow
-              Action:
-                - cognito-idp:AdminCreateUser
-                - cognito-idp:AdminAddUserToGroup
-                - cognito-idp:AdminUpdateUserAttributes
-                - cognito-idp:AdminDisableUser
-                - cognito-idp:AdminEnableUser
-                - cognito-idp:AdminDeleteUser
+              Action: [cognito-idp:AdminCreateUser, cognito-idp:AdminAddUserToGroup, cognito-idp:AdminDeleteUser]
               Resource: !GetAtt SaesUserPool.Arn
       Events:
         RegistrarAlumno: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/alumnos, Method: POST } }
+
+  Gc2ConsultarAlumnosFunction: # GET /alumnos · Alejandro Ramos
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-2-alumnos/
+      Handler: app.consultar_alumnos
+      Environment: { Variables: { DB_NAME: gc2 } }
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+      Events:
         ConsultarAlumnos: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/alumnos, Method: GET } }
+
+  Gc2ConsultarAlumnoFunction: # GET /alumnos/{boleta} · Paola Becerra
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-2-alumnos/
+      Handler: app.consultar_alumno
+      Environment: { Variables: { DB_NAME: gc2 } }
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+      Events:
         ConsultarAlumno: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}", Method: GET } }
+
+  Gc2ActualizarAlumnoFunction: # PUT /alumnos/{boleta} · Karina
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-2-alumnos/
+      Handler: app.actualizar_alumno
+      Environment: { Variables: { DB_NAME: gc2, USER_POOL_ID: !Ref SaesUserPool } }
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+        - Statement:
+            - Effect: Allow
+              Action: [cognito-idp:AdminUpdateUserAttributes]
+              Resource: !GetAtt SaesUserPool.Arn
+      Events:
         ActualizarAlumno: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}", Method: PUT } }
+
+  Gc2ConsultarExpedienteFunction: # GET /alumnos/{boleta}/expediente · Itzel Arroyo
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-2-alumnos/
+      Handler: app.consultar_expediente
+      Environment: { Variables: { DB_NAME: gc2 } }
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+      Events:
         ConsultarExpediente: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}/expediente", Method: GET } }
+
+  Gc2ActualizarSituacionFunction: # PATCH /alumnos/{boleta}/situacion · Itzel Arroyo
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-2-alumnos/
+      Handler: app.actualizar_situacion
+      Environment: { Variables: { DB_NAME: gc2, USER_POOL_ID: !Ref SaesUserPool } }
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+        - Statement:
+            - Effect: Allow
+              Action: [cognito-idp:AdminDisableUser, cognito-idp:AdminEnableUser]
+              Resource: !GetAtt SaesUserPool.Arn
+      Events:
         ActualizarSituacion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}/situacion", Method: PATCH } }
   # --- GC-3 Gestion de docentes ---
   # --- GC-4 Oferta academica ---

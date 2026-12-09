@@ -1,4 +1,7 @@
-"""SituacionService: cambio de situación / baja (PATCH /api/v1/alumnos/{boleta}/situacion)."""
+"""PATCH /api/v1/alumnos/{boleta}/situacion · actualizarSituacion · Lambda Gc2ActualizarSituacionFunction.
+
+Responsable: Itzel Arroyo. Roles: Administrador.
+"""
 from datetime import datetime, timezone
 
 from errores import ErrorApi, alumno_no_encontrado

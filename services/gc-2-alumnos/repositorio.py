@@ -1,4 +1,4 @@
-"""Consultas SQL del esquema gc2 (ver sql/001_crear_tablas.sql)."""
+"""Consultas SQL del esquema gc2 (ver database/001_gc2_alumnos.sql)."""
 from contextlib import contextmanager
 
 import pymysql
@@ -174,6 +174,11 @@ class RepositorioAlumnos:
                 (alumno_id, d["calle"], d["numero_exterior"], d["numero_interior"], d["colonia"],
                  d["codigo_postal"], d["municipio_alcaldia"], d["entidad"]),
             )
+
+    def documentos(self, alumno_id):
+        with self.conexion.cursor() as cur:
+            cur.execute("SELECT id, tipo_documento FROM documento WHERE alumno_id = %s ORDER BY id", (alumno_id,))
+            return cur.fetchall()
 
     def documentos_de_otro(self, ids, alumno_id):
         if not ids:

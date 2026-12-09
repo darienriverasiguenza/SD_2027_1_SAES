@@ -1,6 +1,6 @@
 -- GC-2 · Gestión de alumnos · esquema gc2
--- Se aplica UNA vez, conectado como saes_app con SSL:  mariadb -h <endpoint> -u saes_app -p --ssl gc2 < 001_crear_tablas.sql
--- Nunca se edita después de aplicarlo: los cambios van en un script nuevo (002_..., 003_...).
+-- Se aplica UNA vez, conectado como saes_app con SSL:  mariadb -h <endpoint> -u saes_app -p --ssl gc2 < database/001_gc2_alumnos.sql
+-- Nunca se edita después de aplicarlo: los cambios van en un script nuevo (database/002_gc2_..., 003_gc2_...).
 
 USE gc2;
 

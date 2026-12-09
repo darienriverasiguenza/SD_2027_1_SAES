@@ -31,7 +31,7 @@ class RepoFalso:
         self.alumnos = {}  # boleta -> dict
         self.historial_filas = []
         self.consecutivo = {}
-        self.documentos = {}  # documento_id -> (alumno_id, tipo)
+        self.documentos_por_id = {}  # documento_id -> (alumno_id, tipo)
         self.commits = 0
         self.rollbacks = 0
 
@@ -39,12 +39,12 @@ class RepoFalso:
     def transaccion(self):
         import copy
 
-        respaldo = copy.deepcopy((self.alumnos, self.historial_filas, self.consecutivo, self.documentos))
+        respaldo = copy.deepcopy((self.alumnos, self.historial_filas, self.consecutivo, self.documentos_por_id))
         try:
             yield
             self.commits += 1
         except Exception:
-            self.alumnos, self.historial_filas, self.consecutivo, self.documentos = respaldo
+            self.alumnos, self.historial_filas, self.consecutivo, self.documentos_por_id = respaldo
             self.rollbacks += 1
             raise
 
@@ -63,13 +63,17 @@ class RepoFalso:
     def guardar_domicilio(self, alumno_id, domicilio):
         self._por_id(alumno_id)["domicilio"] = dict(domicilio)
 
+    def documentos(self, alumno_id):
+        return [{"id": i, "tipo_documento": t} for i, (a, t) in sorted(self.documentos_por_id.items())
+                if a == alumno_id]
+
     def documentos_de_otro(self, ids, alumno_id):
-        return [i for i in ids if i in self.documentos and self.documentos[i][0] != alumno_id]
+        return [i for i in ids if i in self.documentos_por_id and self.documentos_por_id[i][0] != alumno_id]
 
     def reemplazar_documentos(self, alumno_id, documentos):
-        self.documentos = {i: v for i, v in self.documentos.items() if v[0] != alumno_id}
+        self.documentos_por_id = {i: v for i, v in self.documentos_por_id.items() if v[0] != alumno_id}
         for d in documentos:
-            self.documentos[d["documento_id"]] = (alumno_id, d["tipo_documento"])
+            self.documentos_por_id[d["documento_id"]] = (alumno_id, d["tipo_documento"])
 
     def existe_curp(self, curp):
         return any(a["curp"] == curp for a in self.alumnos.values())
@@ -195,13 +199,87 @@ class TestRoles(BaseGc2):
     def test_ruta_inexistente(self):
         self.assertEqual(self.llamar(evento("registrar-administrador.json", routeKey="DELETE /x"))[0], 404)
 
-    def test_operacion_pendiente_responde_501(self):
-        ev = evento("registrar-administrador.json", routeKey="GET /api/v1/alumnos/{boleta}/expediente")
-        self.assertEqual(self.llamar(ev)[0], 501)
-
-    def test_pendiente_revisa_rol_primero(self):
+    def test_docente_no_puede_buscar(self):
         ev = evento("registrar-docente.json", routeKey="GET /api/v1/alumnos")
         self.assertEqual(self.llamar(ev)[0], 403)
+
+
+class TestUnaLambdaPorEndpoint(BaseGc2):
+    """Cada handler del template atiende SOLO su endpoint, aunque el evento diga otra ruta."""
+
+    HANDLERS = {
+        "registrar_alumno": "POST /api/v1/alumnos",
+        "consultar_alumnos": "GET /api/v1/alumnos",
+        "consultar_alumno": "GET /api/v1/alumnos/{boleta}",
+        "actualizar_alumno": "PUT /api/v1/alumnos/{boleta}",
+        "consultar_expediente": "GET /api/v1/alumnos/{boleta}/expediente",
+        "actualizar_situacion": "PATCH /api/v1/alumnos/{boleta}/situacion",
+    }
+
+    def test_hay_un_handler_por_cada_ruta_del_contrato(self):
+        self.assertEqual(set(self.HANDLERS.values()), set(app.OPERACIONES))
+        for nombre in self.HANDLERS:
+            self.assertTrue(callable(getattr(app, nombre)), nombre)
+
+    def test_cada_handler_usa_su_operacion(self):
+        # Un docente recibe 403 en todas: prueba que cada handler aplica los x-roles de SU ruta.
+        for nombre in self.HANDLERS:
+            r = getattr(app, nombre)(evento("registrar-docente.json"))
+            self.assertEqual(r["statusCode"], 403, nombre)
+
+    def test_handler_de_registro_ignora_la_ruta_del_evento(self):
+        ev = evento("registrar-administrador.json", routeKey="PATCH /api/v1/alumnos/{boleta}/situacion")
+        self.assertEqual(app.registrar_alumno(ev)["statusCode"], 201)
+
+    def test_handler_de_busqueda_no_da_de_alta(self):
+        r = app.consultar_alumnos(evento("registrar-administrador.json"))  # trae cuerpo de alta, sin criterio
+        self.assertEqual(json.loads(r["body"])["codigo"], "DATOS_INVALIDOS")
+        self.assertEqual(self.repo.alumnos, {})
+
+
+class TestExpediente(BaseGc2):
+    def setUp(self):
+        super().setUp()
+        self.ana = self.llamar(evento("registrar-administrador.json"))[1]["boleta"]
+
+    def expediente(self, boleta, grupos="[Administrador]", username="admin.prueba"):
+        ev = evento("registrar-administrador.json", routeKey="GET /api/v1/alumnos/{boleta}/expediente")
+        ev["body"] = None
+        ev["requestContext"]["authorizer"]["jwt"]["claims"] = {"username": username, "cognito:groups": grupos}
+        ev["pathParameters"] = {"boleta": boleta}
+        return self.llamar(ev)
+
+    def test_expediente_sin_documentos(self):
+        estado, e = self.expediente(self.ana)
+        self.assertEqual(estado, 200)
+        self.assertEqual(e["documentos"], [])
+        self.assertEqual(len(e["documentosFaltantes"]), 5)
+        self.assertFalse(e["expedienteCompleto"])
+        self.assertEqual(e["calificaciones"], [])
+        self.assertEqual((e["boleta"], e["situacionActual"]), (self.ana, "REGULAR"))
+
+    def test_expediente_con_documentos_y_faltantes(self):
+        self.repo.reemplazar_documentos(1, [{"documento_id": 7, "tipo_documento": "CURP"},
+                                            {"documento_id": 8, "tipo_documento": "FOTOGRAFIA"}])
+        _, e = self.expediente(self.ana)
+        self.assertEqual(e["documentos"], [{"documentoId": 7, "tipoDocumento": "CURP"},
+                                           {"documentoId": 8, "tipoDocumento": "FOTOGRAFIA"}])
+        self.assertEqual(e["documentosFaltantes"],
+                         ["ACTA_NACIMIENTO", "CERTIFICADO_BACHILLERATO", "COMPROBANTE_DOMICILIO"])
+
+    def test_expediente_completo(self):
+        tipos = ["ACTA_NACIMIENTO", "CURP", "CERTIFICADO_BACHILLERATO", "COMPROBANTE_DOMICILIO", "FOTOGRAFIA"]
+        self.repo.reemplazar_documentos(1, [{"documento_id": i + 1, "tipo_documento": t} for i, t in enumerate(tipos)])
+        _, e = self.expediente(self.ana)
+        self.assertEqual((e["documentosFaltantes"], e["expedienteCompleto"]), ([], True))
+
+    def test_solo_administrador(self):
+        self.assertEqual(self.expediente(self.ana, grupos="[Alumno]", username=self.ana)[0], 403)
+        self.assertEqual(self.expediente(self.ana, grupos="[Docente]")[0], 403)
+
+    def test_alumno_inexistente_o_boleta_mal(self):
+        self.assertEqual(self.expediente("2027359999")[1]["codigo"], "ALUMNO_NO_ENCONTRADO")
+        self.assertEqual(self.expediente("abc")[0], 404)
 
 
 class TestRegistrarAlumno(BaseGc2):
@@ -465,10 +543,10 @@ class TestActualizar(BaseGc2):
         docs = {"documentos": [{"documentoId": 10, "tipoDocumento": "CURP"},
                                {"documentoId": 11, "tipoDocumento": "FOTOGRAFIA"}]}
         self.assertEqual(self.put(self.ana, {"expediente": docs})[0], 200)
-        self.assertEqual(sorted(t for _, t in self.repo.documentos.values()), ["CURP", "FOTOGRAFIA"])
+        self.assertEqual(sorted(t for _, t in self.repo.documentos_por_id.values()), ["CURP", "FOTOGRAFIA"])
         # la lista nueva reemplaza la anterior
         self.put(self.ana, {"expediente": {"documentos": [{"documentoId": 12, "tipoDocumento": "CURP"}]}})
-        self.assertEqual(list(self.repo.documentos), [12])
+        self.assertEqual(list(self.repo.documentos_por_id), [12])
 
     def test_documento_de_otro_alumno(self):
         self.put(self.luis, {"expediente": {"documentos": [{"documentoId": 10, "tipoDocumento": "CURP"}]}})
