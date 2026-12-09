@@ -1,0 +1,35 @@
+{
+  "version": "2.0",
+  "routeKey": "GET /api/v1/reinscripciones/{id}/comprobante",
+  "rawPath": "/api/v1/reinscripciones/R-2027-1-000001/comprobante",
+  "headers": {
+    "authorization": "Bearer <token>",
+    "content-type": "application/json"
+  },
+  "queryStringParameters": {
+    "boleta": "2027630002"
+  },
+  "pathParameters": {
+    "id": "R-2027-1-000001"
+  },
+  "requestContext": {
+    "http": {
+      "method": "GET",
+      "path": "/api/v1/reinscripciones/R-2027-1-000001/comprobante"
+    },
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "username": "2027630002",
+          "cognito:groups": "[Alumno]"
+        }
+      }
+    },
+    "apiId": "abc123defg",
+    "domainName": "abc123defg.execute-api.us-east-2.amazonaws.com",
+    "stage": "$default",
+    "routeKey": "GET /api/v1/reinscripciones/{id}/comprobante"
+  },
+  "body": null,
+  "isBase64Encoded": false
+}
