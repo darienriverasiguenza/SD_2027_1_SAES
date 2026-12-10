@@ -17,13 +17,33 @@ Cada equipo elige su lenguaje. **Al elegirlo, el líder llena su fila** (runtime
 | GC | Módulo | Líder (acceso AWS) | Lenguaje / `Runtime` | Carpeta | Recurso en el template |
 |---|---|---|---|---|---|
 | GC-1 | Identidad y acceso | TODO | Node.js 24 / `nodejs24.x` | `services/gc-1-identidad/` | Una por funcionalidad: `Gc1IniciarSesionFunction` · `Gc1NuevaContrasenaFunction` · `Gc1SolicitarRecuperacionFunction` · `Gc1ConfirmarRecuperacionFunction` · `Gc1ObtenerSesionFunction` · `Gc1ConsultarRolesFunction` |
-| GC-2 | Gestión de alumnos | TODO | TODO | `services/gc-2-alumnos/` | `Gc2AlumnosFunction` |
+| GC-2 | Gestión de alumnos | TODO | Python 3.12 / `python3.12` | `services/gc-2-alumnos/` | 6 `Gc2…Function`, una por endpoint (`Gc2RegistrarAlumnoFunction`, `Gc2ConsultarAlumnoFunction`, …) |
 | GC-3 | Gestión de docentes | TODO | Java 21 / `java21` | `services/gc-3-docentes/` | `Gc3ConsultarDocentesFunction` · `Gc3ActualizarDocenteFunction` · `Gc3ConsultarCargaAcademicaFunction` · `Gc3AsignarDocenteFunction` · `Gc3ConsultarAsignacionesFunction` · `Gc3ConsultarUnaAsignacionFunction` · `Gc3ActualizarAsignacionFunction` |
-| GC-4 | Oferta académica | TODO | TODO | `services/gc-4-oferta/` | `Gc4OfertaFunction` |
+| GC-4 | Oferta académica | TODO | Java 17 / `java17` | `services/gc-4-oferta/` | `Gc4GruposCuposFunction` · `Gc4MateriasOfertaFunction` · `Gc4HorariosFunction` (+ SNS/SQS de eventos `Gc4Cambios…`) |
 | GC-5 | Inscripciones | TODO | Python 3.12 / `python3.12` | `services/gc-5-inscripciones/` | 11 `Gc5…Function`, una por endpoint (ver [README de GC-5](services/gc-5-inscripciones/README.md)) |
-| GC-6 | Evaluación y calificaciones | TODO | TODO | `services/gc-6-evaluacion/` | `Gc6EvaluacionesFunction` · `Gc6CalificacionesFunction` · `Gc6ResultadosFunction` |
+| GC-6 | Evaluación y calificaciones | TODO | Node.js 22 / `nodejs22.x` | `services/gc-6-evaluacion/` | `Gc6EvaluacionesFunction` · `Gc6CalificacionesFunction` · `Gc6ResultadosFunction` |
 
 Los equipos se comunican **solo por HTTP + JSON según los contratos**, así que el lenguaje de cada uno no afecta a los demás.
+
+## Lo que ya funciona
+
+- **Portal:** https://main.d11jxoclpg0078.amplifyapp.com (Amplify Hosting, se publica solo al hacer merge a `main`). Login con Cognito y menú distinto por rol:
+  - **Alumno:** inscripción y reinscripción con horario en vivo y validación automática, mis inscripciones, altas/cambios/bajas, calificaciones, mis datos.
+  - **Docente:** solo ve **sus** grupos (los asignados en GC-3), mi carga académica, alumnos por grupo, evaluaciones, captura de calificaciones con cierre de acta, solicitudes de corrección.
+  - **Administrador:** alumnos, expediente, docentes, asignaciones, materias, grupos, horarios, bitácora de movimientos, consolidación, roles.
+- **API:** `https://nplor7qpr0.execute-api.us-east-2.amazonaws.com/api/v1`, 36 Lambdas de los 6 GC desplegadas en el stack `saes-dev` (tabla de arriba). Toda ruta exige token de Cognito (sin token → 401), salvo las 4 de inicio de sesión y recuperación de contraseña de GC-1, y cada Lambda revisa el rol (→ 403).
+- **Base de datos:** `saes-db` (MariaDB 11.8 en RDS), un esquema por GC. Los scripts de `database/` están aplicados hasta `091`.
+- **Comunicación entre GC** (siempre por la API, nunca leyendo la BD de otro):
+
+  | Quién | A quién | Para qué |
+  |---|---|---|
+  | GC-3 | GC-4 | Validar grupo, materia y horario al asignar docente; armar la carga académica |
+  | GC-5 | GC-4 | Grupos y horarios reales; descontar/devolver lugares (invoca la Lambda de cupos con la identidad de servicio `servicio-gc5`) |
+  | GC-6 | GC-5 | Lista de alumnos inscritos en un grupo para capturar calificaciones |
+  | GC-2 | Cognito | Crear la cuenta del alumno al registrarlo (usuario = boleta) |
+
+- **CI/CD:** en cada PR, `validate` revisa el template, compila todas las Lambdas (Maven corre las pruebas de Java al compilar) y prueba y compila el portal; al hacer merge a `main`, `deploy` despliega backend y portal (GitHub Actions con rol OIDC, sin llaves guardadas).
+- **Datos de prueba** (`database/090_datos_prueba.sql`): materias C101–C201, grupos 1–6 del periodo 2027-1, alumnos `2027630001` (Ana), `2027630002` (Luis), `2027630003` (Marta), docentes Carlos, Laura y Sofía. Usuarios de Cognito: los 3 alumnos, el docente `1000000001` (Carlos) y el administrador `9000000001`.
 
 ## Cómo arrancar (cada integrante)
 
@@ -36,7 +56,7 @@ git clone https://github.com/darienriverasiguenza/SD_2027_1_SAES.git
 cd SD_2027_1_SAES
 cp .env.example .env            # valores de conexión: pídelos a tu líder. .env NUNCA se sube
 cd infrastructure
-sam build Gc2AlumnosFunction    # tu función (ej. GC-2): compila SOLO tu Lambda con tu lenguaje
+sam build Gc2RegistrarAlumnoFunction   # tu función (ej. GC-2): compila SOLO tu Lambda con tu lenguaje
 ```
 
 **Probar tu Lambda (sin Docker):** una Lambda es una función que recibe un JSON (`event`) y regresa otro. Guarda ejemplos de peticiones en `services/gc-N-xxx/events/` (ej. `registrar_alumno.json`) y escribe pruebas que llamen a tu función con ellos, con la herramienta de tu lenguaje (`pytest`, `jest`, `JUnit`, `xUnit`…).
