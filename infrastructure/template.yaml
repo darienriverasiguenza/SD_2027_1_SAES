@@ -243,6 +243,8 @@ Resources:
     Properties:
       Description: GC-3 Consultar docentes
       Runtime: java21
+      MemorySize: 1024 # Java con 128 MB no alcanza a iniciar el SDK de AWS en 10 s
+      Timeout: 30
       CodeUri: ../services/gc-3-docentes/
       Handler: mx.ipn.saes.gc3.handlers.ConsultarDocentesHandler::handleRequest
       Environment:
@@ -264,6 +266,8 @@ Resources:
     Properties:
       Description: GC-3 Actualizar docente
       Runtime: java21
+      MemorySize: 1024 # Java con 128 MB no alcanza a iniciar el SDK de AWS en 10 s
+      Timeout: 30
       CodeUri: ../services/gc-3-docentes/
       Handler: mx.ipn.saes.gc3.handlers.ActualizarDocenteHandler::handleRequest
       Environment:
@@ -285,6 +289,8 @@ Resources:
     Properties:
       Description: GC-3 Consultar carga academica
       Runtime: java21
+      MemorySize: 1024 # Java con 128 MB no alcanza a iniciar el SDK de AWS en 10 s
+      Timeout: 30
       CodeUri: ../services/gc-3-docentes/
       Handler: mx.ipn.saes.gc3.handlers.ConsultarCargaAcademicaHandler::handleRequest
       Environment:
@@ -306,6 +312,8 @@ Resources:
     Properties:
       Description: GC-3 Asignar docente a materia y grupo
       Runtime: java21
+      MemorySize: 1024 # Java con 128 MB no alcanza a iniciar el SDK de AWS en 10 s
+      Timeout: 30
       CodeUri: ../services/gc-3-docentes/
       Handler: mx.ipn.saes.gc3.handlers.AsignarDocenteHandler::handleRequest
       Environment:
@@ -327,6 +335,8 @@ Resources:
     Properties:
       Description: GC-3 Consultar asignaciones
       Runtime: java21
+      MemorySize: 1024 # Java con 128 MB no alcanza a iniciar el SDK de AWS en 10 s
+      Timeout: 30
       CodeUri: ../services/gc-3-docentes/
       Handler: mx.ipn.saes.gc3.handlers.ConsultarAsignacionesHandler::handleRequest
       Environment:
@@ -348,6 +358,8 @@ Resources:
     Properties:
       Description: GC-3 Consultar una asignacion
       Runtime: java21
+      MemorySize: 1024 # Java con 128 MB no alcanza a iniciar el SDK de AWS en 10 s
+      Timeout: 30
       CodeUri: ../services/gc-3-docentes/
       Handler: mx.ipn.saes.gc3.handlers.CosultarUnaAsignacion::handleRequest
       Environment:
@@ -369,6 +381,8 @@ Resources:
     Properties:
       Description: GC-3 Actualizar asignacion
       Runtime: java21
+      MemorySize: 1024 # Java con 128 MB no alcanza a iniciar el SDK de AWS en 10 s
+      Timeout: 30
       CodeUri: ../services/gc-3-docentes/
       Handler: mx.ipn.saes.gc3.handlers.ActualizarAsignacionHandler::handleRequest
       Environment:
@@ -498,7 +512,7 @@ Resources:
         Variables:
           DB_HOST_PARAMETER: /saes/db/host
           DB_USER_PARAMETER: /saes/db/user
-          DB_PASSWORD_PARAMETER: /saes/db/pass
+          DB_PASSWORD_PARAMETER: /saes/db/password
           GC4_LOCAL_JDBC_URL: ""
           GC4_LOCAL_DB_USER: ""
           GC4_LOCAL_DB_PASSWORD: ""
@@ -550,7 +564,7 @@ Resources:
         Variables:
           DB_HOST_PARAMETER: /saes/db/host
           DB_USER_PARAMETER: /saes/db/user
-          DB_PASSWORD_PARAMETER: /saes/db/pass
+          DB_PASSWORD_PARAMETER: /saes/db/password
           GC4_LOCAL_JDBC_URL: ""
           GC4_LOCAL_DB_USER: ""
           GC4_LOCAL_DB_PASSWORD: ""
