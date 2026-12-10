@@ -1,0 +1,34 @@
+{
+  "version": "2.0",
+  "routeKey": "GET /api/v1/inscripciones",
+  "rawPath": "/api/v1/inscripciones",
+  "headers": {
+    "authorization": "Bearer <token>",
+    "content-type": "application/json"
+  },
+  "queryStringParameters": {
+    "boleta": "2027630001",
+    "periodo": "2027-1"
+  },
+  "pathParameters": null,
+  "requestContext": {
+    "http": {
+      "method": "GET",
+      "path": "/api/v1/inscripciones"
+    },
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "username": "2027630001",
+          "cognito:groups": "[Alumno]"
+        }
+      }
+    },
+    "apiId": "abc123defg",
+    "domainName": "abc123defg.execute-api.us-east-2.amazonaws.com",
+    "stage": "$default",
+    "routeKey": "GET /api/v1/inscripciones"
+  },
+  "body": null,
+  "isBase64Encoded": false
+}

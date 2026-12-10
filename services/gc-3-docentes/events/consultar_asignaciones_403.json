@@ -1,0 +1,14 @@
+{
+  "routeKey": "GET /api/v1/asignaciones",
+  "rawPath": "/api/v1/asignaciones",
+  "requestContext": {
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "sub": "3001",
+          "cognito:groups": "[Alumno]"
+        }
+      }
+    }
+  }
+}

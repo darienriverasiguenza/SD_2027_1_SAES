@@ -17,6 +17,10 @@
   ],
   "tags": [
     {
+      "name": "GC-1 · Autenticación",
+      "description": "Rutas públicas: inicio de sesión, primer ingreso y recuperación de contraseña."
+    },
+    {
       "name": "GC-1 · Sesión",
       "description": "Primer servicio del SAES después de autenticar con Cognito."
     },
@@ -92,6 +96,7 @@
     {
       "name": "GC-1 · Identidad y acceso",
       "tags": [
+        "GC-1 · Autenticación",
         "GC-1 · Sesión",
         "GC-1 · Roles"
       ]
@@ -140,6 +145,258 @@
     }
   ],
   "paths": {
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "GC-1 · Autenticación"
+        ],
+        "operationId": "iniciarSesion",
+        "summary": "Iniciar sesión con número de cuenta y contraseña",
+        "description": "Devuelve los tokens de Cognito (30 min), los grupos y los permisos del rol. Si la cuenta tiene contraseña temporal,\nresponde el desafío `NUEVA_CONTRASENA` y el portal llama a `/auth/nueva-contrasena`.\nEl portal manda `accessToken` en `Authorization: Bearer` a las demás rutas.\n",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credenciales"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sesión iniciada o desafío de contraseña nueva.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SesionIniciada"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DesafioNuevaContrasena"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`DATOS_INVALIDOS`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`CREDENCIALES_INVALIDAS` (no revela si la cuenta existe), `CONTRASENA_TEMPORAL_VENCIDA` o `RESTABLECER_CONTRASENA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SIN_PERMISO`: la cuenta no pertenece a ningún grupo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-1"
+      }
+    },
+    "/auth/nueva-contrasena": {
+      "post": {
+        "tags": [
+          "GC-1 · Autenticación"
+        ],
+        "operationId": "establecerNuevaContrasena",
+        "summary": "Definir la contraseña en el primer ingreso",
+        "description": "Responde el desafío `NUEVA_CONTRASENA` con la `sesion` recibida en `/auth/login`.\n",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NuevaContrasena"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sesión iniciada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SesionIniciada"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`DATOS_INVALIDOS` o `CONTRASENA_NO_VALIDA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`CREDENCIALES_INVALIDAS` (sesión vencida: volver a iniciar).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-1"
+      }
+    },
+    "/auth/recuperacion": {
+      "post": {
+        "tags": [
+          "GC-1 · Autenticación"
+        ],
+        "operationId": "solicitarRecuperacion",
+        "summary": "Solicitar código para recuperar la contraseña",
+        "description": "Manda un código al correo verificado de la cuenta. Responde lo mismo aunque la cuenta no exista.\n",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudRecuperacion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Código enviado (si la cuenta existe).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecuperacionSolicitada"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`DATOS_INVALIDOS` o `RECUPERACION_NO_DISPONIBLE` (la cuenta no tiene correo verificado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-1"
+      }
+    },
+    "/auth/recuperacion/confirmar": {
+      "post": {
+        "tags": [
+          "GC-1 · Autenticación"
+        ],
+        "operationId": "confirmarRecuperacion",
+        "summary": "Cambiar la contraseña con el código recibido",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmacionRecuperacion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Contraseña actualizada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mensaje"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`DATOS_INVALIDOS`, `CODIGO_INVALIDO`, `CODIGO_VENCIDO` o `CONTRASENA_NO_VALIDA`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`DEMASIADOS_INTENTOS`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-1"
+      }
+    },
     "/auth/me": {
       "get": {
         "tags": [
@@ -3568,6 +3825,29 @@
           }
         }
       },
+      "ConfirmacionRecuperacion": {
+        "type": "object",
+        "required": [
+          "numeroCuenta",
+          "codigo",
+          "contrasenaNueva"
+        ],
+        "properties": {
+          "numeroCuenta": {
+            "$ref": "#/components/schemas/NumeroCuenta"
+          },
+          "codigo": {
+            "type": "string",
+            "example": "123456"
+          },
+          "contrasenaNueva": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 256,
+            "description": "Mínimo 8 caracteres con mayúscula, minúscula y número."
+          }
+        }
+      },
       "Consolidacion": {
         "type": "object",
         "properties": {
@@ -3616,6 +3896,22 @@
           }
         }
       },
+      "Credenciales": {
+        "type": "object",
+        "required": [
+          "numeroCuenta",
+          "contrasena"
+        ],
+        "properties": {
+          "numeroCuenta": {
+            "$ref": "#/components/schemas/NumeroCuenta"
+          },
+          "contrasena": {
+            "type": "string",
+            "format": "password"
+          }
+        }
+      },
       "Cupo": {
         "type": "object",
         "properties": {
@@ -3661,6 +3957,28 @@
           "correo": {
             "type": "string",
             "format": "email"
+          }
+        }
+      },
+      "DesafioNuevaContrasena": {
+        "type": "object",
+        "required": [
+          "desafio",
+          "sesion"
+        ],
+        "properties": {
+          "desafio": {
+            "type": "string",
+            "enum": [
+              "NUEVA_CONTRASENA"
+            ]
+          },
+          "sesion": {
+            "type": "string",
+            "description": "Se reenvía en `/auth/nueva-contrasena`; vence en 3 min."
+          },
+          "mensaje": {
+            "type": "string"
           }
         }
       },
@@ -4081,6 +4399,17 @@
           }
         }
       },
+      "Mensaje": {
+        "type": "object",
+        "required": [
+          "mensaje"
+        ],
+        "properties": {
+          "mensaje": {
+            "type": "string"
+          }
+        }
+      },
       "MovimientoNuevo": {
         "type": "object",
         "required": [
@@ -4129,6 +4458,34 @@
         "maximum": 10,
         "multipleOf": 0.1
       },
+      "NuevaContrasena": {
+        "type": "object",
+        "required": [
+          "numeroCuenta",
+          "sesion",
+          "contrasenaNueva"
+        ],
+        "properties": {
+          "numeroCuenta": {
+            "$ref": "#/components/schemas/NumeroCuenta"
+          },
+          "sesion": {
+            "type": "string"
+          },
+          "contrasenaNueva": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 256,
+            "description": "Mínimo 8 caracteres con mayúscula, minúscula y número."
+          }
+        }
+      },
+      "NumeroCuenta": {
+        "type": "string",
+        "pattern": "^\\d{10}$",
+        "description": "Mismo formato que la boleta de GC-2: AAAA + 2 dígitos + consecutivo de 4.",
+        "example": "2027350001"
+      },
       "Periodo": {
         "type": "string",
         "pattern": "^\\d{4}-[12]$",
@@ -4139,6 +4496,23 @@
         "description": "Formato `recurso:accion`.",
         "pattern": "^[a-z-]+:(leer|escribir|administrar)$",
         "example": "alumnos:leer"
+      },
+      "RecuperacionSolicitada": {
+        "type": "object",
+        "required": [
+          "mensaje"
+        ],
+        "properties": {
+          "mensaje": {
+            "type": "string"
+          },
+          "destino": {
+            "type": "string",
+            "nullable": true,
+            "description": "Correo enmascarado.",
+            "example": "a***@i***"
+          }
+        }
       },
       "Registro": {
         "type": "object",
@@ -4247,6 +4621,9 @@
             "items": {
               "$ref": "#/components/schemas/Permiso"
             }
+          },
+          "numeroCuenta": {
+            "$ref": "#/components/schemas/NumeroCuenta"
           }
         }
       },
@@ -4275,6 +4652,66 @@
           "aula": {
             "type": "string",
             "example": "2105"
+          }
+        }
+      },
+      "SesionIniciada": {
+        "type": "object",
+        "required": [
+          "accessToken",
+          "idToken",
+          "tipoToken",
+          "expiraEn",
+          "numeroCuenta",
+          "rol",
+          "grupos",
+          "rutaInicio",
+          "permisos"
+        ],
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "description": "JWT para `Authorization: Bearer` en las demás rutas."
+          },
+          "idToken": {
+            "type": "string",
+            "description": "JWT con los datos del usuario (nombre, correo)."
+          },
+          "tipoToken": {
+            "type": "string",
+            "example": "Bearer"
+          },
+          "expiraEn": {
+            "type": "integer",
+            "description": "Segundos de vigencia de la sesión.",
+            "example": 1800
+          },
+          "numeroCuenta": {
+            "$ref": "#/components/schemas/NumeroCuenta"
+          },
+          "rol": {
+            "$ref": "#/components/schemas/Rol"
+          },
+          "grupos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Rol"
+            },
+            "description": "`cognito:groups` del token."
+          },
+          "rutaInicio": {
+            "type": "string",
+            "enum": [
+              "/alumno",
+              "/docente",
+              "/admin"
+            ]
+          },
+          "permisos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permiso"
+            }
           }
         }
       },
@@ -4354,6 +4791,17 @@
           "resueltaPor": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "SolicitudRecuperacion": {
+        "type": "object",
+        "required": [
+          "numeroCuenta"
+        ],
+        "properties": {
+          "numeroCuenta": {
+            "$ref": "#/components/schemas/NumeroCuenta"
           }
         }
       },

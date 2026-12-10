@@ -16,12 +16,12 @@ Cada equipo elige su lenguaje. **Al elegirlo, el líder llena su fila** (runtime
 
 | GC | Módulo | Líder (acceso AWS) | Lenguaje / `Runtime` | Carpeta | Recurso en el template |
 |---|---|---|---|---|---|
-| GC-1 | Identidad y acceso | TODO | TODO | `services/gc-1-identidad/` | `Gc1IdentidadFunction` |
+| GC-1 | Identidad y acceso | TODO | Node.js 24 / `nodejs24.x` | `services/gc-1-identidad/` | Una por funcionalidad: `Gc1IniciarSesionFunction` · `Gc1NuevaContrasenaFunction` · `Gc1SolicitarRecuperacionFunction` · `Gc1ConfirmarRecuperacionFunction` · `Gc1ObtenerSesionFunction` · `Gc1ConsultarRolesFunction` |
 | GC-2 | Gestión de alumnos | TODO | TODO | `services/gc-2-alumnos/` | `Gc2AlumnosFunction` |
-| GC-3 | Gestión de docentes | TODO | TODO | `services/gc-3-docentes/` | `Gc3DocentesFunction` |
+| GC-3 | Gestión de docentes | TODO | Java 21 / `java21` | `services/gc-3-docentes/` | `Gc3ConsultarDocentesFunction` · `Gc3ActualizarDocenteFunction` · `Gc3ConsultarCargaAcademicaFunction` · `Gc3AsignarDocenteFunction` · `Gc3ConsultarAsignacionesFunction` · `Gc3ConsultarUnaAsignacionFunction` · `Gc3ActualizarAsignacionFunction` |
 | GC-4 | Oferta académica | TODO | TODO | `services/gc-4-oferta/` | `Gc4OfertaFunction` |
-| GC-5 | Inscripciones | TODO | TODO | `services/gc-5-inscripciones/` | `Gc5InscripcionesFunction` |
-| GC-6 | Evaluación y calificaciones | TODO | TODO | `services/gc-6-evaluacion/` | `Gc6EvaluacionFunction` |
+| GC-5 | Inscripciones | TODO | Python 3.12 / `python3.12` | `services/gc-5-inscripciones/` | 11 `Gc5…Function`, una por endpoint (ver [README de GC-5](services/gc-5-inscripciones/README.md)) |
+| GC-6 | Evaluación y calificaciones | TODO | TODO | `services/gc-6-evaluacion/` | `Gc6EvaluacionesFunction` · `Gc6CalificacionesFunction` · `Gc6ResultadosFunction` |
 
 Los equipos se comunican **solo por HTTP + JSON según los contratos**, así que el lenguaje de cada uno no afecta a los demás.
 

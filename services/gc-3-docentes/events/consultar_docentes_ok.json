@@ -1,0 +1,17 @@
+{
+  "routeKey": "GET /api/v1/docentes",
+  "rawPath": "/api/v1/docentes",
+  "queryStringParameters": {
+    "estatus": "ACTIVO"
+  },
+  "requestContext": {
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "sub": "1001",
+          "cognito:groups": "[Administrador]"
+        }
+      }
+    }
+  }
+}

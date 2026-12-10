@@ -1,0 +1,16 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /api/v1/grupos",
+  "isBase64Encoded": false,
+  "requestContext": {
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "token_use": "access",
+          "cognito:groups": "Administrador"
+        }
+      }
+    }
+  },
+  "body": "{\"claveMateria\": \"MAT01\", \"claveGrupo\": \"4CM1\", \"periodo\": \"2027-1\", \"cupoTotal\": 30}"
+}

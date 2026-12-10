@@ -1,718 +1,799 @@
-{
-  "openapi": "3.0.3",
-  "info": {
-    "title": "GC-3 · Gestión de docentes",
-    "version": "1.0.0",
-    "description": "Consulta y actualización de docentes, carga académica y asignación de docentes a materias y grupos."
-  },
-  "servers": [
-    {
-      "url": "/api/v1"
-    }
-  ],
-  "security": [
-    {
-      "cognito": []
-    }
-  ],
-  "tags": [
-    {
-      "name": "Docentes"
-    },
-    {
-      "name": "Asignaciones"
-    }
-  ],
-  "paths": {
-    "/docentes": {
-      "get": {
-        "tags": [
-          "Docentes"
-        ],
-        "operationId": "consultarDocentes",
-        "summary": "Lista de docentes",
-        "x-roles": [
-          "Administrador"
-        ],
-        "parameters": [
-          {
-            "name": "estatus",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/EstatusDocente"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Lista de docentes (vacía si no hay).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Docente"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/NoAutenticado"
-          },
-          "403": {
-            "$ref": "#/components/responses/SinPermiso"
-          }
-        }
-      }
-    },
-    "/docentes/{id}": {
-      "parameters": [
-        {
-          "$ref": "#/components/parameters/IdDocente"
-        }
-      ],
-      "put": {
-        "tags": [
-          "Docentes"
-        ],
-        "operationId": "actualizarDocente",
-        "summary": "Actualizar datos del docente",
-        "x-roles": [
-          "Administrador"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DocenteEdicion"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Docente actualizado.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Confirmacion"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/DatosInvalidos"
-          },
-          "401": {
-            "$ref": "#/components/responses/NoAutenticado"
-          },
-          "403": {
-            "$ref": "#/components/responses/SinPermiso"
-          },
-          "404": {
-            "description": "`DOCENTE_NO_ENCONTRADO`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/docentes/{id}/carga-academica": {
-      "parameters": [
-        {
-          "$ref": "#/components/parameters/IdDocente"
-        }
-      ],
-      "get": {
-        "tags": [
-          "Docentes"
-        ],
-        "operationId": "consultarCargaAcademica",
-        "summary": "Materias, grupos y horarios asignados al docente",
-        "x-roles": [
-          "Administrador"
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Periodo"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Carga académica.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CargaAcademica"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/DatosInvalidos"
-          },
-          "401": {
-            "$ref": "#/components/responses/NoAutenticado"
-          },
-          "403": {
-            "$ref": "#/components/responses/SinPermiso"
-          },
-          "404": {
-            "description": "`DOCENTE_NO_ENCONTRADO`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/asignaciones": {
-      "post": {
-        "tags": [
-          "Asignaciones"
-        ],
-        "operationId": "asignarDocente",
-        "summary": "Asignar docente a una materia y grupo",
-        "description": "Valida contra GC-4 que el grupo exista y pertenezca a la materia, y que el docente no tenga traslape de horario.",
-        "x-roles": [
-          "Administrador"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AsignacionDatos"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Asignación creada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConfirmacionAsignacion"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/DatosInvalidos"
-          },
-          "401": {
-            "$ref": "#/components/responses/NoAutenticado"
-          },
-          "403": {
-            "$ref": "#/components/responses/SinPermiso"
-          },
-          "409": {
-            "description": "`ASIGNACION_DUPLICADA` (el grupo ya tiene docente) o `TRASLAPE_HORARIO`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "get": {
-        "tags": [
-          "Asignaciones"
-        ],
-        "operationId": "consultarAsignaciones",
-        "summary": "Buscar asignaciones",
-        "x-roles": [
-          "Administrador"
-        ],
-        "parameters": [
-          {
-            "name": "idDocente",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          },
-          {
-            "name": "claveMateria",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "idGrupo",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Lista de asignaciones (vacía si no hay).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Asignacion"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/NoAutenticado"
-          },
-          "403": {
-            "$ref": "#/components/responses/SinPermiso"
-          }
-        }
-      }
-    },
-    "/asignaciones/{id}": {
-      "parameters": [
-        {
-          "name": "id",
-          "in": "path",
-          "required": true,
-          "schema": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      ],
-      "get": {
-        "tags": [
-          "Asignaciones"
-        ],
-        "operationId": "consultarAsignacion",
-        "summary": "Consultar una asignación",
-        "x-roles": [
-          "Administrador"
-        ],
-        "responses": {
-          "200": {
-            "description": "Asignación.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Asignacion"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/NoAutenticado"
-          },
-          "403": {
-            "$ref": "#/components/responses/SinPermiso"
-          },
-          "404": {
-            "description": "`ASIGNACION_NO_ENCONTRADA`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "Asignaciones"
-        ],
-        "operationId": "actualizarAsignacion",
-        "summary": "Modificar una asignación",
-        "x-roles": [
-          "Administrador"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AsignacionDatos"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Asignación actualizada.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConfirmacionAsignacion"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/DatosInvalidos"
-          },
-          "401": {
-            "$ref": "#/components/responses/NoAutenticado"
-          },
-          "403": {
-            "$ref": "#/components/responses/SinPermiso"
-          },
-          "404": {
-            "description": "`ASIGNACION_NO_ENCONTRADA`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`ASIGNACION_DUPLICADA` o `TRASLAPE_HORARIO`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  },
-  "components": {
-    "securitySchemes": {
-      "cognito": {
-        "type": "http",
-        "scheme": "bearer",
-        "bearerFormat": "JWT",
-        "description": "Access Token emitido por el User Pool de Amazon Cognito (ver GC-1), vigencia 30 min.\nAPI Gateway valida firma, `exp`, `iss`, `token_use = access` y `client_id`.\nLas llamadas entre servicios usan un App Client M2M (client credentials) del mismo User Pool.\n"
-      }
-    },
-    "parameters": {
-      "IdDocente": {
-        "name": "id",
-        "in": "path",
-        "required": true,
-        "schema": {
-          "type": "integer",
-          "format": "int64"
-        }
-      },
-      "Periodo": {
-        "name": "periodo",
-        "in": "query",
-        "required": false,
-        "description": "Clave del periodo escolar (ej. 2027-1).",
-        "schema": {
-          "$ref": "#/components/schemas/Periodo"
-        }
-      }
-    },
-    "schemas": {
-      "EstatusDocente": {
-        "type": "string",
-        "enum": [
-          "ACTIVO",
-          "INACTIVO",
-          "LICENCIA"
-        ]
-      },
-      "DocenteEdicion": {
-        "type": "object",
-        "required": [
-          "nombre",
-          "apellidos",
-          "correo",
-          "estatus"
-        ],
-        "properties": {
-          "nombre": {
-            "type": "string",
-            "maxLength": 100
-          },
-          "apellidos": {
-            "type": "string",
-            "maxLength": 200
-          },
-          "correo": {
-            "type": "string",
-            "format": "email"
-          },
-          "estatus": {
-            "$ref": "#/components/schemas/EstatusDocente"
-          }
-        }
-      },
-      "Docente": {
-        "allOf": [
-          {
-            "type": "object",
-            "required": [
-              "idDocente"
-            ],
-            "properties": {
-              "idDocente": {
-                "type": "integer",
-                "format": "int64"
-              }
-            }
-          },
-          {
-            "$ref": "#/components/schemas/DocenteEdicion"
-          }
-        ]
-      },
-      "Confirmacion": {
-        "type": "object",
-        "properties": {
-          "idDocente": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "mensajeConfirmacion": {
-            "type": "string"
-          }
-        }
-      },
-      "AsignacionDatos": {
-        "type": "object",
-        "required": [
-          "idDocente",
-          "claveMateria",
-          "idGrupo"
-        ],
-        "properties": {
-          "idDocente": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "claveMateria": {
-            "type": "string",
-            "description": "Clave de materia (GC-4)"
-          },
-          "idGrupo": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Id del grupo (GC-4)"
-          }
-        }
-      },
-      "Asignacion": {
-        "allOf": [
-          {
-            "type": "object",
-            "properties": {
-              "idAsignacion": {
-                "type": "integer",
-                "format": "int64"
-              }
-            }
-          },
-          {
-            "$ref": "#/components/schemas/AsignacionDatos"
-          }
-        ]
-      },
-      "ConfirmacionAsignacion": {
-        "type": "object",
-        "properties": {
-          "idAsignacion": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "mensajeConfirmacion": {
-            "type": "string"
-          }
-        }
-      },
-      "CargaAcademica": {
-        "type": "object",
-        "properties": {
-          "idDocente": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "periodo": {
-            "$ref": "#/components/schemas/Periodo"
-          },
-          "materias": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "claveMateria": {
-                  "type": "string"
-                },
-                "nombre": {
-                  "type": "string"
-                },
-                "grupos": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "idGrupo": {
-                        "type": "integer",
-                        "format": "int64"
-                      },
-                      "claveGrupo": {
-                        "type": "string"
-                      },
-                      "horarios": {
-                        "type": "array",
-                        "items": {
-                          "$ref": "#/components/schemas/SesionHorario"
-                        }
-                      }
+﻿{
+    "openapi":  "3.0.3",
+    "info":  {
+                 "title":  "GC-3 · Gestión de docentes",
+                 "version":  "1.0.0",
+                 "description":  "Consulta y actualización de docentes, carga académica y asignación de docentes a materias y grupos."
+             },
+    "servers":  [
+                    {
+                        "url":  "/api/v1"
                     }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "Error": {
-        "type": "object",
-        "required": [
-          "codigo",
-          "mensaje",
-          "campos"
-        ],
-        "properties": {
-          "codigo": {
-            "type": "string",
-            "description": "Código estable para el frontend (ej. DATOS_INVALIDOS).",
-            "example": "DATOS_INVALIDOS"
-          },
-          "mensaje": {
-            "type": "string",
-            "example": "Hay campos con errores."
-          },
-          "campos": {
-            "type": "array",
-            "description": "Campos con error; vacío si el error no es de un campo.",
-            "items": {
-              "type": "object",
-              "required": [
-                "campo",
-                "mensaje"
-              ],
-              "properties": {
-                "campo": {
-                  "type": "string",
-                  "example": "curp"
-                },
-                "mensaje": {
-                  "type": "string",
-                  "example": "La CURP no tiene un formato válido."
-                }
-              }
-            }
-          }
-        }
-      },
-      "Periodo": {
-        "type": "string",
-        "pattern": "^\\d{4}-[12]$",
-        "example": "2027-1"
-      },
-      "Dia": {
-        "type": "string",
-        "enum": [
-          "LUNES",
-          "MARTES",
-          "MIERCOLES",
-          "JUEVES",
-          "VIERNES",
-          "SABADO"
-        ]
-      },
-      "SesionHorario": {
-        "type": "object",
-        "required": [
-          "dia",
-          "horaInicio",
-          "horaFin",
-          "aula"
-        ],
-        "properties": {
-          "dia": {
-            "$ref": "#/components/schemas/Dia"
-          },
-          "horaInicio": {
-            "type": "string",
-            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
-            "example": "07:00"
-          },
-          "horaFin": {
-            "type": "string",
-            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
-            "example": "08:30"
-          },
-          "aula": {
-            "type": "string",
-            "example": "2105"
-          }
-        }
-      }
-    },
-    "responses": {
-      "NoAutenticado": {
-        "description": "Token ausente, vencido o inválido.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/Error"
-            }
-          }
-        }
-      },
-      "SinPermiso": {
-        "description": "El grupo de Cognito no está permitido para la operación (`SIN_PERMISO`).",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/Error"
-            }
-          }
-        }
-      },
-      "DatosInvalidos": {
-        "description": "Datos incompletos o inválidos (`DATOS_INVALIDOS` u otro código del GC).",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/Error"
-            }
-          }
-        }
-      }
-    }
-  }
+                ],
+    "security":  [
+                     {
+                         "cognito":  [
+
+                                     ]
+                     }
+                 ],
+    "tags":  [
+                 {
+                     "name":  "Docentes"
+                 },
+                 {
+                     "name":  "Asignaciones"
+                 }
+             ],
+    "paths":  {
+                  "/docentes":  {
+                                    "get":  {
+                                                "tags":  [
+                                                             "Docentes"
+                                                         ],
+                                                "operationId":  "consultarDocentes",
+                                                "summary":  "Lista de docentes",
+                                                "x-roles":  [
+                                                                "Administrador"
+                                                            ],
+                                                "parameters":  [
+                                                                   {
+                                                                       "name":  "estatus",
+                                                                       "in":  "query",
+                                                                       "required":  false,
+                                                                       "schema":  {
+                                                                                      "$ref":  "#/components/schemas/EstatusDocente"
+                                                                                  }
+                                                                   }
+                                                               ],
+                                                "responses":  {
+                                                                  "200":  {
+                                                                              "description":  "Lista de docentes (vacía si no hay).",
+                                                                              "content":  {
+                                                                                              "application/json":  {
+                                                                                                                       "schema":  {
+                                                                                                                                      "type":  "array",
+                                                                                                                                      "items":  {
+                                                                                                                                                    "$ref":  "#/components/schemas/Docente"
+                                                                                                                                                }
+                                                                                                                                  }
+                                                                                                                   }
+                                                                                          }
+                                                                          },
+                                                                  "401":  {
+                                                                              "$ref":  "#/components/responses/NoAutenticado"
+                                                                          },
+                                                                  "403":  {
+                                                                              "$ref":  "#/components/responses/SinPermiso"
+                                                                          },
+                                                                  "500":  {
+                                                                              "content":  {
+                                                                                              "application/json":  {
+                                                                                                                       "schema":  {
+                                                                                                                                      "$ref":  "#/components/schemas/Error"
+                                                                                                                                  }
+                                                                                                                   }
+                                                                                          },
+                                                                              "description":  "ERROR_INTERNO. Error interno del servidor."
+                                                                          },
+                                                                  "400":  {
+                                                                              "$ref":  "#/components/responses/DatosInvalidos"
+                                                                          }
+                                                              }
+                                            }
+                                },
+                  "/docentes/{id}":  {
+                                         "parameters":  [
+                                                            {
+                                                                "$ref":  "#/components/parameters/IdDocente"
+                                                            }
+                                                        ],
+                                         "put":  {
+                                                     "tags":  [
+                                                                  "Docentes"
+                                                              ],
+                                                     "operationId":  "actualizarDocente",
+                                                     "summary":  "Actualizar datos del docente",
+                                                     "x-roles":  [
+                                                                     "Administrador"
+                                                                 ],
+                                                     "requestBody":  {
+                                                                         "required":  true,
+                                                                         "content":  {
+                                                                                         "application/json":  {
+                                                                                                                  "schema":  {
+                                                                                                                                 "$ref":  "#/components/schemas/DocenteEdicion"
+                                                                                                                             }
+                                                                                                              }
+                                                                                     }
+                                                                     },
+                                                     "responses":  {
+                                                                       "200":  {
+                                                                                   "description":  "Docente actualizado.",
+                                                                                   "content":  {
+                                                                                                   "application/json":  {
+                                                                                                                            "schema":  {
+                                                                                                                                           "$ref":  "#/components/schemas/Confirmacion"
+                                                                                                                                       }
+                                                                                                                        }
+                                                                                               }
+                                                                               },
+                                                                       "400":  {
+                                                                                   "$ref":  "#/components/responses/DatosInvalidos"
+                                                                               },
+                                                                       "401":  {
+                                                                                   "$ref":  "#/components/responses/NoAutenticado"
+                                                                               },
+                                                                       "403":  {
+                                                                                   "$ref":  "#/components/responses/SinPermiso"
+                                                                               },
+                                                                       "404":  {
+                                                                                   "description":  "`DOCENTE_NO_ENCONTRADO`.",
+                                                                                   "content":  {
+                                                                                                   "application/json":  {
+                                                                                                                            "schema":  {
+                                                                                                                                           "$ref":  "#/components/schemas/Error"
+                                                                                                                                       }
+                                                                                                                        }
+                                                                                               }
+                                                                               },
+                                                                       "500":  {
+                                                                                   "content":  {
+                                                                                                   "application/json":  {
+                                                                                                                            "schema":  {
+                                                                                                                                           "$ref":  "#/components/schemas/Error"
+                                                                                                                                       }
+                                                                                                                        }
+                                                                                               },
+                                                                                   "description":  "ERROR_INTERNO. Error interno del servidor."
+                                                                               }
+                                                                   }
+                                                 }
+                                     },
+                  "/docentes/{id}/carga-academica":  {
+                                                         "parameters":  [
+                                                                            {
+                                                                                "$ref":  "#/components/parameters/IdDocente"
+                                                                            }
+                                                                        ],
+                                                         "get":  {
+                                                                     "tags":  [
+                                                                                  "Docentes"
+                                                                              ],
+                                                                     "operationId":  "consultarCargaAcademica",
+                                                                     "summary":  "Materias, grupos y horarios asignados al docente",
+                                                                     "x-roles":  [
+                                                                                     "Administrador"
+                                                                                 ],
+                                                                     "parameters":  [
+                                                                                        {
+                                                                                            "$ref":  "#/components/parameters/Periodo"
+                                                                                        }
+                                                                                    ],
+                                                                     "responses":  {
+                                                                                       "200":  {
+                                                                                                   "description":  "Carga académica.",
+                                                                                                   "content":  {
+                                                                                                                   "application/json":  {
+                                                                                                                                            "schema":  {
+                                                                                                                                                           "$ref":  "#/components/schemas/CargaAcademica"
+                                                                                                                                                       }
+                                                                                                                                        }
+                                                                                                               }
+                                                                                               },
+                                                                                       "400":  {
+                                                                                                   "$ref":  "#/components/responses/DatosInvalidos"
+                                                                                               },
+                                                                                       "401":  {
+                                                                                                   "$ref":  "#/components/responses/NoAutenticado"
+                                                                                               },
+                                                                                       "403":  {
+                                                                                                   "$ref":  "#/components/responses/SinPermiso"
+                                                                                               },
+                                                                                       "404":  {
+                                                                                                   "description":  "`DOCENTE_NO_ENCONTRADO`.",
+                                                                                                   "content":  {
+                                                                                                                   "application/json":  {
+                                                                                                                                            "schema":  {
+                                                                                                                                                           "$ref":  "#/components/schemas/Error"
+                                                                                                                                                       }
+                                                                                                                                        }
+                                                                                                               }
+                                                                                               },
+                                                                                       "500":  {
+                                                                                                   "content":  {
+                                                                                                                   "application/json":  {
+                                                                                                                                            "schema":  {
+                                                                                                                                                           "$ref":  "#/components/schemas/Error"
+                                                                                                                                                       }
+                                                                                                                                        }
+                                                                                                               },
+                                                                                                   "description":  "ERROR_INTERNO. Error interno del servidor."
+                                                                                               }
+                                                                                   }
+                                                                 }
+                                                     },
+                  "/asignaciones":  {
+                                        "post":  {
+                                                     "tags":  [
+                                                                  "Asignaciones"
+                                                              ],
+                                                     "operationId":  "asignarDocente",
+                                                     "summary":  "Asignar docente a una materia y grupo",
+                                                     "description":  "Valida contra GC-4 que el grupo exista y pertenezca a la materia, y que el docente no tenga traslape de horario.",
+                                                     "x-roles":  [
+                                                                     "Administrador"
+                                                                 ],
+                                                     "requestBody":  {
+                                                                         "required":  true,
+                                                                         "content":  {
+                                                                                         "application/json":  {
+                                                                                                                  "schema":  {
+                                                                                                                                 "$ref":  "#/components/schemas/AsignacionDatos"
+                                                                                                                             }
+                                                                                                              }
+                                                                                     }
+                                                                     },
+                                                     "responses":  {
+                                                                       "201":  {
+                                                                                   "description":  "Asignación creada.",
+                                                                                   "content":  {
+                                                                                                   "application/json":  {
+                                                                                                                            "schema":  {
+                                                                                                                                           "$ref":  "#/components/schemas/ConfirmacionAsignacion"
+                                                                                                                                       }
+                                                                                                                        }
+                                                                                               }
+                                                                               },
+                                                                       "400":  {
+                                                                                   "$ref":  "#/components/responses/DatosInvalidos"
+                                                                               },
+                                                                       "401":  {
+                                                                                   "$ref":  "#/components/responses/NoAutenticado"
+                                                                               },
+                                                                       "403":  {
+                                                                                   "$ref":  "#/components/responses/SinPermiso"
+                                                                               },
+                                                                       "409":  {
+                                                                                   "description":  "`ASIGNACION_DUPLICADA` (el grupo ya tiene docente) o `TRASLAPE_HORARIO`.",
+                                                                                   "content":  {
+                                                                                                   "application/json":  {
+                                                                                                                            "schema":  {
+                                                                                                                                           "$ref":  "#/components/schemas/Error"
+                                                                                                                                       }
+                                                                                                                        }
+                                                                                               }
+                                                                               },
+                                                                       "500":  {
+                                                                                   "content":  {
+                                                                                                   "application/json":  {
+                                                                                                                            "schema":  {
+                                                                                                                                           "$ref":  "#/components/schemas/Error"
+                                                                                                                                       }
+                                                                                                                        }
+                                                                                               },
+                                                                                   "description":  "ERROR_INTERNO. Error interno del servidor."
+                                                                               }
+                                                                   }
+                                                 },
+                                        "get":  {
+                                                    "tags":  [
+                                                                 "Asignaciones"
+                                                             ],
+                                                    "operationId":  "consultarAsignaciones",
+                                                    "summary":  "Buscar asignaciones",
+                                                    "x-roles":  [
+                                                                    "Administrador"
+                                                                ],
+                                                    "parameters":  [
+                                                                       {
+                                                                           "name":  "idDocente",
+                                                                           "in":  "query",
+                                                                           "required":  false,
+                                                                           "schema":  {
+                                                                                          "type":  "integer",
+                                                                                          "format":  "int64"
+                                                                                      }
+                                                                       },
+                                                                       {
+                                                                           "name":  "claveMateria",
+                                                                           "in":  "query",
+                                                                           "required":  false,
+                                                                           "schema":  {
+                                                                                          "type":  "string"
+                                                                                      }
+                                                                       },
+                                                                       {
+                                                                           "name":  "idGrupo",
+                                                                           "in":  "query",
+                                                                           "required":  false,
+                                                                           "schema":  {
+                                                                                          "type":  "integer",
+                                                                                          "format":  "int64"
+                                                                                      }
+                                                                       }
+                                                                   ],
+                                                    "responses":  {
+                                                                      "200":  {
+                                                                                  "description":  "Lista de asignaciones (vacía si no hay).",
+                                                                                  "content":  {
+                                                                                                  "application/json":  {
+                                                                                                                           "schema":  {
+                                                                                                                                          "type":  "array",
+                                                                                                                                          "items":  {
+                                                                                                                                                        "$ref":  "#/components/schemas/Asignacion"
+                                                                                                                                                    }
+                                                                                                                                      }
+                                                                                                                       }
+                                                                                              }
+                                                                              },
+                                                                      "401":  {
+                                                                                  "$ref":  "#/components/responses/NoAutenticado"
+                                                                              },
+                                                                      "403":  {
+                                                                                  "$ref":  "#/components/responses/SinPermiso"
+                                                                              },
+                                                                      "500":  {
+                                                                                  "content":  {
+                                                                                                  "application/json":  {
+                                                                                                                           "schema":  {
+                                                                                                                                          "$ref":  "#/components/schemas/Error"
+                                                                                                                                      }
+                                                                                                                       }
+                                                                                              },
+                                                                                  "description":  "ERROR_INTERNO. Error interno del servidor."
+                                                                              },
+                                                                      "400":  {
+                                                                                  "$ref":  "#/components/responses/DatosInvalidos"
+                                                                              }
+                                                                  }
+                                                }
+                                    },
+                  "/asignaciones/{id}":  {
+                                             "parameters":  [
+                                                                {
+                                                                    "name":  "id",
+                                                                    "in":  "path",
+                                                                    "required":  true,
+                                                                    "schema":  {
+                                                                                   "type":  "integer",
+                                                                                   "format":  "int64"
+                                                                               }
+                                                                }
+                                                            ],
+                                             "get":  {
+                                                         "tags":  [
+                                                                      "Asignaciones"
+                                                                  ],
+                                                         "operationId":  "consultarAsignacion",
+                                                         "summary":  "Consultar una asignación",
+                                                         "x-roles":  [
+                                                                         "Administrador"
+                                                                     ],
+                                                         "responses":  {
+                                                                           "200":  {
+                                                                                       "description":  "Asignación.",
+                                                                                       "content":  {
+                                                                                                       "application/json":  {
+                                                                                                                                "schema":  {
+                                                                                                                                               "$ref":  "#/components/schemas/Asignacion"
+                                                                                                                                           }
+                                                                                                                            }
+                                                                                                   }
+                                                                                   },
+                                                                           "401":  {
+                                                                                       "$ref":  "#/components/responses/NoAutenticado"
+                                                                                   },
+                                                                           "403":  {
+                                                                                       "$ref":  "#/components/responses/SinPermiso"
+                                                                                   },
+                                                                           "404":  {
+                                                                                       "description":  "`ASIGNACION_NO_ENCONTRADA`.",
+                                                                                       "content":  {
+                                                                                                       "application/json":  {
+                                                                                                                                "schema":  {
+                                                                                                                                               "$ref":  "#/components/schemas/Error"
+                                                                                                                                           }
+                                                                                                                            }
+                                                                                                   }
+                                                                                   },
+                                                                           "500":  {
+                                                                                       "content":  {
+                                                                                                       "application/json":  {
+                                                                                                                                "schema":  {
+                                                                                                                                               "$ref":  "#/components/schemas/Error"
+                                                                                                                                           }
+                                                                                                                            }
+                                                                                                   },
+                                                                                       "description":  "ERROR_INTERNO. Error interno del servidor."
+                                                                                   },
+                                                                           "400":  {
+                                                                                       "$ref":  "#/components/responses/DatosInvalidos"
+                                                                                   }
+                                                                       }
+                                                     },
+                                             "put":  {
+                                                         "tags":  [
+                                                                      "Asignaciones"
+                                                                  ],
+                                                         "operationId":  "actualizarAsignacion",
+                                                         "summary":  "Modificar una asignación",
+                                                         "x-roles":  [
+                                                                         "Administrador"
+                                                                     ],
+                                                         "requestBody":  {
+                                                                             "required":  true,
+                                                                             "content":  {
+                                                                                             "application/json":  {
+                                                                                                                      "schema":  {
+                                                                                                                                     "$ref":  "#/components/schemas/AsignacionDatos"
+                                                                                                                                 }
+                                                                                                                  }
+                                                                                         }
+                                                                         },
+                                                         "responses":  {
+                                                                           "200":  {
+                                                                                       "description":  "Asignación actualizada.",
+                                                                                       "content":  {
+                                                                                                       "application/json":  {
+                                                                                                                                "schema":  {
+                                                                                                                                               "$ref":  "#/components/schemas/ConfirmacionAsignacion"
+                                                                                                                                           }
+                                                                                                                            }
+                                                                                                   }
+                                                                                   },
+                                                                           "400":  {
+                                                                                       "$ref":  "#/components/responses/DatosInvalidos"
+                                                                                   },
+                                                                           "401":  {
+                                                                                       "$ref":  "#/components/responses/NoAutenticado"
+                                                                                   },
+                                                                           "403":  {
+                                                                                       "$ref":  "#/components/responses/SinPermiso"
+                                                                                   },
+                                                                           "404":  {
+                                                                                       "description":  "`ASIGNACION_NO_ENCONTRADA`.",
+                                                                                       "content":  {
+                                                                                                       "application/json":  {
+                                                                                                                                "schema":  {
+                                                                                                                                               "$ref":  "#/components/schemas/Error"
+                                                                                                                                           }
+                                                                                                                            }
+                                                                                                   }
+                                                                                   },
+                                                                           "409":  {
+                                                                                       "description":  "`ASIGNACION_DUPLICADA` o `TRASLAPE_HORARIO`.",
+                                                                                       "content":  {
+                                                                                                       "application/json":  {
+                                                                                                                                "schema":  {
+                                                                                                                                               "$ref":  "#/components/schemas/Error"
+                                                                                                                                           }
+                                                                                                                            }
+                                                                                                   }
+                                                                                   },
+                                                                           "500":  {
+                                                                                       "content":  {
+                                                                                                       "application/json":  {
+                                                                                                                                "schema":  {
+                                                                                                                                               "$ref":  "#/components/schemas/Error"
+                                                                                                                                           }
+                                                                                                                            }
+                                                                                                   },
+                                                                                       "description":  "ERROR_INTERNO. Error interno del servidor."
+                                                                                   }
+                                                                       }
+                                                     }
+                                         }
+              },
+    "components":  {
+                       "securitySchemes":  {
+                                               "cognito":  {
+                                                               "type":  "http",
+                                                               "scheme":  "bearer",
+                                                               "bearerFormat":  "JWT",
+                                                               "description":  "Access Token emitido por el User Pool de Amazon Cognito (ver GC-1), vigencia 30 min.\nAPI Gateway valida firma, `exp`, `iss`, `token_use = access` y `client_id`.\nLas llamadas entre servicios usan un App Client M2M (client credentials) del mismo User Pool.\n"
+                                                           }
+                                           },
+                       "parameters":  {
+                                          "IdDocente":  {
+                                                            "name":  "id",
+                                                            "in":  "path",
+                                                            "required":  true,
+                                                            "schema":  {
+                                                                           "type":  "integer",
+                                                                           "format":  "int64"
+                                                                       }
+                                                        },
+                                          "Periodo":  {
+                                                          "name":  "periodo",
+                                                          "in":  "query",
+                                                          "required":  false,
+                                                          "description":  "Clave del periodo escolar (ej. 2027-1).",
+                                                          "schema":  {
+                                                                         "$ref":  "#/components/schemas/Periodo"
+                                                                     }
+                                                      }
+                                      },
+                       "schemas":  {
+                                       "EstatusDocente":  {
+                                                              "type":  "string",
+                                                              "enum":  [
+                                                                           "ACTIVO",
+                                                                           "INACTIVO",
+                                                                           "LICENCIA"
+                                                                       ]
+                                                          },
+                                       "DocenteEdicion":  {
+                                                              "type":  "object",
+                                                              "required":  [
+                                                                               "nombre",
+                                                                               "apellidos",
+                                                                               "correo",
+                                                                               "estatus"
+                                                                           ],
+                                                              "properties":  {
+                                                                                 "nombre":  {
+                                                                                                "type":  "string",
+                                                                                                "maxLength":  100
+                                                                                            },
+                                                                                 "apellidos":  {
+                                                                                                   "type":  "string",
+                                                                                                   "maxLength":  200
+                                                                                               },
+                                                                                 "correo":  {
+                                                                                                "type":  "string",
+                                                                                                "format":  "email"
+                                                                                            },
+                                                                                 "estatus":  {
+                                                                                                 "$ref":  "#/components/schemas/EstatusDocente"
+                                                                                             }
+                                                                             }
+                                                          },
+                                       "Docente":  {
+                                                       "allOf":  [
+                                                                     {
+                                                                         "type":  "object",
+                                                                         "required":  [
+                                                                                          "idDocente"
+                                                                                      ],
+                                                                         "properties":  {
+                                                                                            "idDocente":  {
+                                                                                                              "type":  "integer",
+                                                                                                              "format":  "int64"
+                                                                                                          }
+                                                                                        }
+                                                                     },
+                                                                     {
+                                                                         "$ref":  "#/components/schemas/DocenteEdicion"
+                                                                     }
+                                                                 ]
+                                                   },
+                                       "Confirmacion":  {
+                                                            "type":  "object",
+                                                            "properties":  {
+                                                                               "idDocente":  {
+                                                                                                 "type":  "integer",
+                                                                                                 "format":  "int64"
+                                                                                             },
+                                                                               "mensajeConfirmacion":  {
+                                                                                                           "type":  "string"
+                                                                                                       }
+                                                                           }
+                                                        },
+                                       "AsignacionDatos":  {
+                                                               "type":  "object",
+                                                               "required":  [
+                                                                                "idDocente",
+                                                                                "claveMateria",
+                                                                                "idGrupo"
+                                                                            ],
+                                                               "properties":  {
+                                                                                  "idDocente":  {
+                                                                                                    "type":  "integer",
+                                                                                                    "format":  "int64"
+                                                                                                },
+                                                                                  "claveMateria":  {
+                                                                                                       "type":  "string",
+                                                                                                       "description":  "Clave de materia (GC-4)"
+                                                                                                   },
+                                                                                  "idGrupo":  {
+                                                                                                  "type":  "integer",
+                                                                                                  "format":  "int64",
+                                                                                                  "description":  "Id del grupo (GC-4)"
+                                                                                              }
+                                                                              }
+                                                           },
+                                       "Asignacion":  {
+                                                          "allOf":  [
+                                                                        {
+                                                                            "type":  "object",
+                                                                            "properties":  {
+                                                                                               "idAsignacion":  {
+                                                                                                                    "type":  "integer",
+                                                                                                                    "format":  "int64"
+                                                                                                                }
+                                                                                           }
+                                                                        },
+                                                                        {
+                                                                            "$ref":  "#/components/schemas/AsignacionDatos"
+                                                                        }
+                                                                    ]
+                                                      },
+                                       "ConfirmacionAsignacion":  {
+                                                                      "type":  "object",
+                                                                      "properties":  {
+                                                                                         "idAsignacion":  {
+                                                                                                              "type":  "integer",
+                                                                                                              "format":  "int64"
+                                                                                                          },
+                                                                                         "mensajeConfirmacion":  {
+                                                                                                                     "type":  "string"
+                                                                                                                 }
+                                                                                     }
+                                                                  },
+                                       "CargaAcademica":  {
+                                                              "type":  "object",
+                                                              "properties":  {
+                                                                                 "idDocente":  {
+                                                                                                   "type":  "integer",
+                                                                                                   "format":  "int64"
+                                                                                               },
+                                                                                 "periodo":  {
+                                                                                                 "$ref":  "#/components/schemas/Periodo"
+                                                                                             },
+                                                                                 "materias":  {
+                                                                                                  "type":  "array",
+                                                                                                  "items":  {
+                                                                                                                "type":  "object",
+                                                                                                                "properties":  {
+                                                                                                                                   "claveMateria":  {
+                                                                                                                                                        "type":  "string"
+                                                                                                                                                    },
+                                                                                                                                   "nombre":  {
+                                                                                                                                                  "type":  "string"
+                                                                                                                                              },
+                                                                                                                                   "grupos":  {
+                                                                                                                                                  "type":  "array",
+                                                                                                                                                  "items":  {
+                                                                                                                                                                "type":  "object",
+                                                                                                                                                                "properties":  {
+                                                                                                                                                                                   "idGrupo":  {
+                                                                                                                                                                                                   "type":  "integer",
+                                                                                                                                                                                                   "format":  "int64"
+                                                                                                                                                                                               },
+                                                                                                                                                                                   "claveGrupo":  {
+                                                                                                                                                                                                      "type":  "string"
+                                                                                                                                                                                                  },
+                                                                                                                                                                                   "horarios":  {
+                                                                                                                                                                                                    "type":  "array",
+                                                                                                                                                                                                    "items":  {
+                                                                                                                                                                                                                  "$ref":  "#/components/schemas/SesionHorario"
+                                                                                                                                                                                                              }
+                                                                                                                                                                                                }
+                                                                                                                                                                               }
+                                                                                                                                                            }
+                                                                                                                                              }
+                                                                                                                               }
+                                                                                                            }
+                                                                                              }
+                                                                             }
+                                                          },
+                                       "Error":  {
+                                                     "type":  "object",
+                                                     "required":  [
+                                                                      "codigo",
+                                                                      "mensaje",
+                                                                      "campos"
+                                                                  ],
+                                                     "properties":  {
+                                                                        "codigo":  {
+                                                                                       "type":  "string",
+                                                                                       "description":  "Código estable para el frontend (ej. DATOS_INVALIDOS).",
+                                                                                       "example":  "DATOS_INVALIDOS"
+                                                                                   },
+                                                                        "mensaje":  {
+                                                                                        "type":  "string",
+                                                                                        "example":  "Hay campos con errores."
+                                                                                    },
+                                                                        "campos":  {
+                                                                                       "type":  "array",
+                                                                                       "description":  "Campos con error; vacío si el error no es de un campo.",
+                                                                                       "items":  {
+                                                                                                     "type":  "object",
+                                                                                                     "required":  [
+                                                                                                                      "campo",
+                                                                                                                      "mensaje"
+                                                                                                                  ],
+                                                                                                     "properties":  {
+                                                                                                                        "campo":  {
+                                                                                                                                      "type":  "string",
+                                                                                                                                      "example":  "curp"
+                                                                                                                                  },
+                                                                                                                        "mensaje":  {
+                                                                                                                                        "type":  "string",
+                                                                                                                                        "example":  "La CURP no tiene un formato válido."
+                                                                                                                                    }
+                                                                                                                    }
+                                                                                                 }
+                                                                                   }
+                                                                    }
+                                                 },
+                                       "Periodo":  {
+                                                       "type":  "string",
+                                                       "pattern":  "^\\d{4}-[12]$",
+                                                       "example":  "2027-1"
+                                                   },
+                                       "Dia":  {
+                                                   "type":  "string",
+                                                   "enum":  [
+                                                                "LUNES",
+                                                                "MARTES",
+                                                                "MIERCOLES",
+                                                                "JUEVES",
+                                                                "VIERNES",
+                                                                "SABADO"
+                                                            ]
+                                               },
+                                       "SesionHorario":  {
+                                                             "type":  "object",
+                                                             "required":  [
+                                                                              "dia",
+                                                                              "horaInicio",
+                                                                              "horaFin",
+                                                                              "aula"
+                                                                          ],
+                                                             "properties":  {
+                                                                                "dia":  {
+                                                                                            "$ref":  "#/components/schemas/Dia"
+                                                                                        },
+                                                                                "horaInicio":  {
+                                                                                                   "type":  "string",
+                                                                                                   "pattern":  "^([01]\\d|2[0-3]):[0-5]\\d$",
+                                                                                                   "example":  "07:00"
+                                                                                               },
+                                                                                "horaFin":  {
+                                                                                                "type":  "string",
+                                                                                                "pattern":  "^([01]\\d|2[0-3]):[0-5]\\d$",
+                                                                                                "example":  "08:30"
+                                                                                            },
+                                                                                "aula":  {
+                                                                                             "type":  "string",
+                                                                                             "example":  "2105"
+                                                                                         }
+                                                                            }
+                                                         }
+                                   },
+                       "responses":  {
+                                         "NoAutenticado":  {
+                                                               "description":  "Token ausente, vencido o inválido.",
+                                                               "content":  {
+                                                                               "application/json":  {
+                                                                                                        "schema":  {
+                                                                                                                       "$ref":  "#/components/schemas/Error"
+                                                                                                                   }
+                                                                                                    }
+                                                                           }
+                                                           },
+                                         "SinPermiso":  {
+                                                            "description":  "El grupo de Cognito no está permitido para la operación (`SIN_PERMISO`).",
+                                                            "content":  {
+                                                                            "application/json":  {
+                                                                                                     "schema":  {
+                                                                                                                    "$ref":  "#/components/schemas/Error"
+                                                                                                                }
+                                                                                                 }
+                                                                        }
+                                                        },
+                                         "DatosInvalidos":  {
+                                                                "description":  "Datos incompletos o inválidos (`DATOS_INVALIDOS` u otro código del GC).",
+                                                                "content":  {
+                                                                                "application/json":  {
+                                                                                                         "schema":  {
+                                                                                                                        "$ref":  "#/components/schemas/Error"
+                                                                                                                    }
+                                                                                                     }
+                                                                            }
+                                                            }
+                                     }
+                   }
 }

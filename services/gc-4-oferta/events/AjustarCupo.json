@@ -1,0 +1,20 @@
+{
+  "version": "2.0",
+  "routeKey": "PATCH /api/v1/grupos/{id}/cupo",
+  "isBase64Encoded": false,
+  "requestContext": {
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "token_use": "access",
+          "client_id": "CLIENTE_GC5_PRUEBA",
+          "scope": "saes/gc4.cupo"
+        }
+      }
+    }
+  },
+  "pathParameters": {
+    "id": "42"
+  },
+  "body": "{\"operacion\": \"DESCONTAR\", \"cantidad\": 1}"
+}

@@ -1,0 +1,28 @@
+{
+  "version": "2.0",
+  "routeKey": "PUT /api/v1/asignaciones/{id}",
+  "rawPath": "/api/v1/asignaciones/2",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "pathParameters": {
+    "id": "2"
+  },
+  "requestContext": {
+    "http": {
+      "method": "PUT",
+      "path": "/api/v1/asignaciones/2"
+    },
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "cognito:groups": "[Administrador]",
+          "token_use": "access",
+          "sub": "prueba-local"
+        }
+      }
+    }
+  },
+  "body": "{\"idDocente\": 1001, \"claveMateria\": \"C999\", \"idGrupo\": 999}",
+  "isBase64Encoded": false
+}

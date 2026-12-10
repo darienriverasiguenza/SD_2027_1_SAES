@@ -1,0 +1,10 @@
+{
+  "version": "2.0",
+  "routeKey": "GET /api/v1/roles",
+  "rawPath": "/api/v1/roles",
+  "requestContext": {
+    "http": { "method": "GET", "path": "/api/v1/roles" },
+    "authorizer": { "jwt": { "claims": { "username": "2027990001", "cognito:groups": "[Administrador]", "token_use": "access" }, "scopes": null } }
+  },
+  "isBase64Encoded": false
+}

@@ -1,0 +1,22 @@
+{
+    "requestContext":  {
+                           "authorizer":  {
+                                              "jwt":  {
+                                                          "claims":  {
+                                                                         "cognito:groups":  "Administrador"
+                                                                     }
+                                                      }
+                                          },
+                           "http":  {
+                                        "method":  "GET",
+                                        "path":  "/api/v1/asignaciones/999999"
+                                    }
+                       },
+    "version":  "2.0",
+    "rawPath":  "/api/v1/asignaciones/999999",
+    "pathParameters":  {
+                           "id":  "999999"
+                       },
+    "isBase64Encoded":  false,
+    "routeKey":  "GET /api/v1/asignaciones/{id}"
+}

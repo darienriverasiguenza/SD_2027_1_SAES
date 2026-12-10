@@ -1,0 +1,14 @@
+{
+  "routeKey": "GET /api/v1/docentes",
+  "rawPath": "/api/v1/docentes",
+  "requestContext": {
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "sub": "2001",
+          "cognito:groups": "[Docente]"
+        }
+      }
+    }
+  }
+}
