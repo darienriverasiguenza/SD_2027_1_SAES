@@ -771,6 +771,22 @@ Resources:
         PublicarResultados: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/consolidaciones/{id}/publicacion", Method: PATCH } }
         ConsultarCalificaciones: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}/calificaciones", Method: GET } }
 
+  # ============ Portal web (frontend/): Amplify Hosting con despliegue manual ============
+  # Sin repositorio conectado: el workflow compila frontend/ y sube el zip (aws amplify create-deployment).
+  # Free tier de Amplify Hosting; el portal usa rutas con # (#inscripcion), asi que no necesita reglas de reescritura.
+  SaesPortalApp:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: saes-portal
+      Platform: WEB
+  SaesPortalBranch:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt SaesPortalApp.AppId
+      BranchName: main
+      Stage: PRODUCTION
+      EnableAutoBuild: false
+
 Outputs:
   ApiUrl:
     Description: URL base de la API (el frontend llama a <ApiUrl>/api/v1/...)
@@ -780,3 +796,9 @@ Outputs:
   UserPoolClientId:
     Description: App Client del portal web (configuracion de Amplify)
     Value: !Ref SaesWebClient
+  PortalAppId:
+    Description: App de Amplify Hosting donde el workflow publica el frontend
+    Value: !GetAtt SaesPortalApp.AppId
+  PortalUrl:
+    Description: URL del portal web
+    Value: !Sub https://main.${SaesPortalApp.DefaultDomain}
