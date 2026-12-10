@@ -1,39 +1,71 @@
 // GC-3 Gestión de docentes.
-import { Bloque, PERIODO } from '../comunes.jsx';
-import { ADMIN } from './roles.js';
+import { Bloque, Horario, PERIODO } from '../comunes.jsx';
+import { ADMIN, DOCENTE as ROL_DOCENTE } from './roles.js';
 
 const ESTATUS = ['ACTIVO', 'INACTIVO', 'LICENCIA'];
 const ID = { nombre: 'id', etiqueta: 'Id', tipo: 'number', requerido: true };
+const DOCENTE = { nombre: 'idDocente', etiqueta: 'Docente', tipo: 'docente', requerido: true };
 const ASIGNACION = [
-  { nombre: 'idDocente', etiqueta: 'Id docente', tipo: 'number', requerido: true },
-  { nombre: 'claveMateria', etiqueta: 'Clave de materia', requerido: true },
-  { nombre: 'idGrupo', etiqueta: 'Id grupo', tipo: 'number', requerido: true },
+  DOCENTE,
+  { nombre: 'idGrupo', etiqueta: 'Grupo', tipo: 'grupo', requerido: true },
+  { nombre: 'claveMateria', etiqueta: 'Materia', tipo: 'materia', requerido: true },
 ];
 const sinId = ({ id, ...resto }) => resto;
 
+// Carga académica -> horario semanal del docente y resumen por materia.
+function VistaCarga(carga) {
+  const grupos = (carga.materias ?? []).flatMap((m) => m.grupos.map((g) => ({
+    id: g.idGrupo, titulo: `${m.claveMateria} ${g.claveGrupo ?? ''}`, sesiones: g.horarios ?? [],
+  })));
+  if (!grupos.length) return <p className="vacio">El docente no tiene grupos asignados en {carga.periodo ?? 'ningún periodo'}.</p>;
+  return (
+    <>
+      <div className="tarjetas">
+        {carga.materias.map((m) => (
+          <div key={m.claveMateria} className="tarjeta">
+            <strong>{m.nombre ?? m.claveMateria}</strong>
+            <small>{m.claveMateria} · {m.grupos.length} grupo(s): {m.grupos.map((g) => g.claveGrupo ?? g.idGrupo).join(', ')}</small>
+          </div>
+        ))}
+      </div>
+      <Horario grupos={grupos} />
+    </>
+  );
+}
+
 export default [
   {
-    id: 'docentes', titulo: 'Docentes', roles: [ADMIN],
+    id: 'mi-carga', titulo: 'Mi carga académica', roles: [ROL_DOCENTE], descripcion: 'Tus materias, grupos y horario del periodo.',
+    Pantalla: () => (
+      <Bloque titulo={`Periodo ${PERIODO}`} ruta={() => '/docentes/yo/carga-academica'} auto vista={VistaCarga}
+        campos={[{ nombre: 'periodo', inicial: PERIODO }]} boton="Cambiar periodo" query={(v) => ({ periodo: v.periodo ?? PERIODO })} />
+    ),
+  },
+  {
+    id: 'docentes', titulo: 'Docentes', roles: [ADMIN], descripcion: 'Plantilla docente, sus datos y su carga académica.',
     Pantalla: () => (
       <>
         <Bloque titulo="Lista de docentes" ruta={() => '/docentes'} auto
-          campos={[{ nombre: 'estatus', tipo: 'select', opciones: ESTATUS }]} />
-        <Bloque titulo="Actualizar docente" metodo="PUT" ruta={(v) => `/docentes/${v.id}`} cuerpo={sinId}
-          campos={[{ ...ID, etiqueta: 'Id docente' }, { nombre: 'nombre', requerido: true }, { nombre: 'apellidos', requerido: true },
+          campos={[{ nombre: 'estatus', tipo: 'select', opciones: ESTATUS }]}
+          columnas={[['idDocente', 'Id'], ['nombre', 'Nombre', (d) => `${d.nombre} ${d.apellidos}`], ['correo'], ['estatus']]} />
+        <Bloque titulo="Carga académica y horario" ruta={(v) => `/docentes/${v.id}/carga-academica`} query={({ periodo }) => ({ periodo })}
+          campos={[{ ...DOCENTE, nombre: 'id' }, { nombre: 'periodo', inicial: PERIODO }]} boton="Ver carga" vista={VistaCarga} />
+        <Bloque titulo="Actualizar datos de un docente" metodo="PUT" ruta={(v) => `/docentes/${v.id}`} cuerpo={sinId}
+          campos={[{ ...DOCENTE, nombre: 'id' }, { nombre: 'nombre', requerido: true }, { nombre: 'apellidos', requerido: true },
             { nombre: 'correo', requerido: true }, { nombre: 'estatus', tipo: 'select', opciones: ESTATUS, requerido: true }]} />
-        <Bloque titulo="Carga académica" ruta={(v) => `/docentes/${v.id}/carga-academica`} query={({ periodo }) => ({ periodo })}
-          campos={[{ ...ID, etiqueta: 'Id docente' }, { nombre: 'periodo', inicial: PERIODO }]} />
       </>
     ),
   },
   {
-    id: 'asignaciones', titulo: 'Asignaciones', roles: [ADMIN],
+    id: 'asignaciones', titulo: 'Asignaciones', roles: [ADMIN], descripcion: 'Qué docente imparte cada grupo. GC-3 valida que no haya choques de horario.',
     Pantalla: () => (
       <>
-        <Bloque titulo="Buscar asignaciones" ruta={() => '/asignaciones'} campos={ASIGNACION.map((c) => ({ ...c, requerido: false }))} />
-        <Bloque titulo="Asignar docente a materia y grupo" metodo="POST" ruta={() => '/asignaciones'} campos={ASIGNACION} boton="Asignar" />
-        <Bloque titulo="Consultar asignación" ruta={(v) => `/asignaciones/${v.id}`} query={() => null} campos={[ID]} />
-        <Bloque titulo="Modificar asignación" metodo="PUT" ruta={(v) => `/asignaciones/${v.id}`} cuerpo={sinId} campos={[ID, ...ASIGNACION]} />
+        <Bloque titulo="Asignaciones registradas" ruta={() => '/asignaciones'} auto
+          campos={ASIGNACION.map((c) => ({ ...c, requerido: false }))} boton="Filtrar" />
+        <Bloque titulo="Asignar docente a un grupo" metodo="POST" ruta={() => '/asignaciones'} campos={ASIGNACION} boton="Asignar"
+          exito="Docente asignado al grupo." />
+        <Bloque titulo="Modificar una asignación" metodo="PUT" ruta={(v) => `/asignaciones/${v.id}`} cuerpo={sinId}
+          campos={[{ ...ID, etiqueta: 'Id de la asignación' }, ...ASIGNACION]} />
       </>
     ),
   },

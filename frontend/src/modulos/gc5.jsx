@@ -8,18 +8,18 @@ const TIPOS = ['ALTA', 'CAMBIO', 'BAJA'];
 const ID = { nombre: 'id', etiqueta: 'Id del movimiento', tipo: 'number', requerido: true };
 
 export default [
-  { id: 'inscripcion', titulo: 'Inscripción', roles: [ALUMNO, ADMIN], Pantalla: (p) => <Inscripcion {...p} tipo="INSCRIPCION" /> },
-  { id: 'reinscripcion', titulo: 'Reinscripción', roles: [ALUMNO, ADMIN], Pantalla: (p) => <Inscripcion {...p} tipo="REINSCRIPCION" /> },
-  { id: 'mis-inscripciones', titulo: 'Mis inscripciones', roles: [ALUMNO, ADMIN], Pantalla: MisInscripciones },
+  { id: 'inscripcion', titulo: 'Inscripción', roles: [ALUMNO, ADMIN], descripcion: 'Elige tus grupos, revisa tu horario y confirma.', Pantalla: (p) => <Inscripcion {...p} tipo="INSCRIPCION" /> },
+  { id: 'reinscripcion', titulo: 'Reinscripción', roles: [ALUMNO, ADMIN], descripcion: 'Disponible durante tu cita de reinscripción.', Pantalla: (p) => <Inscripcion {...p} tipo="REINSCRIPCION" /> },
+  { id: 'mis-inscripciones', titulo: 'Mis inscripciones', roles: [ALUMNO, ADMIN], descripcion: 'Tus materias inscritas y tu horario de la semana.', Pantalla: MisInscripciones },
   {
-    id: 'movimientos', titulo: 'Altas, cambios y bajas', roles: [ALUMNO, ADMIN],
+    id: 'movimientos', titulo: 'Altas, cambios y bajas', roles: [ALUMNO, ADMIN], descripcion: 'Las bajas requieren autorización de la administración.',
     Pantalla: ({ usuario, esAdmin }) => (
       <>
         <Bloque titulo="Solicitar alta, cambio o baja" metodo="POST" ruta={() => '/movimientos-academicos'} boton="Solicitar"
           fijos={fijosAlumno(usuario, esAdmin)}
           campos={[BOLETA, { nombre: 'tipo', tipo: 'select', opciones: TIPOS, requerido: true },
-            { nombre: 'idGrupo', etiqueta: 'Id grupo (alta o cambio)', tipo: 'number' },
-            { nombre: 'idGrupoAnterior', etiqueta: 'Id grupo anterior (cambio o baja)', tipo: 'number' },
+            { nombre: 'idGrupo', etiqueta: 'Grupo nuevo (alta o cambio)', tipo: 'grupo' },
+            { nombre: 'idGrupoAnterior', etiqueta: 'Grupo actual (cambio o baja)', tipo: 'grupo' },
             { nombre: 'tipoBaja', etiqueta: 'Tipo de baja', tipo: 'select', opciones: ['PARCIAL', 'TEMPORAL', 'DEFINITIVA'] },
             { nombre: 'motivo' }]}
           cuerpo={({ boleta, tipo, ...datos }) => ({ boleta, tipo, datos })} />
@@ -28,10 +28,10 @@ export default [
     ),
   },
   {
-    id: 'bitacora', titulo: 'Bitácora de movimientos', roles: [ADMIN],
+    id: 'bitacora', titulo: 'Bitácora de movimientos', roles: [ADMIN], descripcion: 'Historial de altas, cambios y bajas; autoriza las bajas pendientes.',
     Pantalla: () => (
       <>
-        <Bloque titulo="Movimientos" ruta={() => '/movimientos-academicos'}
+        <Bloque titulo="Movimientos" ruta={() => '/movimientos-academicos'} auto
           campos={[{ ...BOLETA, requerido: false }, { nombre: 'tipo', tipo: 'select', opciones: TIPOS },
             { nombre: 'estado', tipo: 'select', opciones: ['PENDIENTE', 'APLICADA', 'RECHAZADA'] }]} />
         <Bloque titulo="Autorizar o rechazar una baja" metodo="PATCH" ruta={(v) => `/movimientos-academicos/${v.id}/estado`}
@@ -42,11 +42,11 @@ export default [
     ),
   },
   {
-    id: 'alumnos-grupo', titulo: 'Alumnos por grupo', roles: [DOCENTE, ADMIN],
+    id: 'alumnos-grupo', titulo: 'Alumnos por grupo', roles: [DOCENTE, ADMIN], descripcion: 'Lista de alumnos inscritos en un grupo.',
     Pantalla: () => (
       <Bloque titulo="Alumnos inscritos en un grupo" ruta={() => '/inscripciones'}
-        campos={[{ nombre: 'idGrupo', etiqueta: 'Id grupo', tipo: 'number', requerido: true }, { nombre: 'periodo', inicial: PERIODO }]}
-        columnas={[['boleta'], ['nombreAlumno', 'Alumno'], ['claveMateria', 'Materia'], ['claveGrupo', 'Grupo'], ['estado']]} />
+        campos={[{ nombre: 'idGrupo', etiqueta: 'Grupo', tipo: 'grupo', requerido: true }, { nombre: 'periodo', inicial: PERIODO }]}
+        boton="Ver alumnos" columnas={[['boleta'], ['nombreAlumno', 'Alumno'], ['claveMateria', 'Materia'], ['claveGrupo', 'Grupo'], ['estado']]} />
     ),
   },
 ];

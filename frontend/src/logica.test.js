@@ -35,8 +35,8 @@ test('etiqueta y textoCelda', () => {
 });
 
 test('convertir respeta tipos y omite vacíos', () => {
-  const campos = [{ nombre: 'id', tipo: 'number' }, { nombre: 'motivo' }, { nombre: 'vacio' }];
-  assert.deepEqual(convertir(campos, { id: '7', motivo: 'x', vacio: '' }), { id: 7, motivo: 'x' });
+  const campos = [{ nombre: 'id', tipo: 'number' }, { nombre: 'idGrupo', tipo: 'grupo' }, { nombre: 'motivo' }, { nombre: 'vacio' }];
+  assert.deepEqual(convertir(campos, { id: '7', idGrupo: '2', motivo: 'x', vacio: '' }), { id: 7, idGrupo: 2, motivo: 'x' });
 });
 
 test('leerSesiones valida el formato', () => {
@@ -50,6 +50,22 @@ test('aplanarOferta da una fila por grupo', () => {
   const filas = aplanarOferta([{ clave: 'M1', nombre: 'Cálculo', creditos: 8,
     grupos: [{ id: 3, claveGrupo: '1CV1', disponibles: 5, cupoTotal: 30,
       sesiones: [{ dia: 'LUNES', horaInicio: '07:00', horaFin: '08:30', aula: 'A1' }] }] }]);
-  assert.deepEqual(filas, [{ id: 3, materia: 'M1 · Cálculo', creditos: 8, grupo: '1CV1', disponibles: 5,
-    cupoTotal: 30, horario: 'LUN 07:00-08:30 A1' }]);
+  assert.equal(filas.length, 1);
+  assert.equal(filas[0].materia, 'M1 · Cálculo');
+  assert.equal(filas[0].claveMateria, 'M1');
+  assert.equal(filas[0].sesiones.length, 1);
+  assert.equal(filas[0].horario, 'LUN 07:00-08:30 A1');
+});
+
+test('bloquesHorario y choques ubican sesiones y detectan traslapes', async () => {
+  const { bloquesHorario, choques } = await import('./logica.js');
+  const g1 = { id: 1, sesiones: [{ dia: 'LUNES', horaInicio: '07:00', horaFin: '08:30', aula: 'A' }] };
+  const g3 = { id: 3, sesiones: [{ dia: 'LUNES', horaInicio: '08:00', horaFin: '09:30', aula: 'B' }] };
+  const g2 = { id: 2, sesiones: [{ dia: 'MARTES', horaInicio: '07:00', horaFin: '08:30', aula: 'C' }] };
+  const [b] = bloquesHorario([g1]);
+  assert.equal(b.dia, 0);
+  assert.equal(b.inicio, 420);
+  assert.equal(b.fin, 510);
+  assert.deepEqual([...choques([g1, g2])], []);
+  assert.deepEqual([...choques([g1, g2, g3])].sort(), [1, 3]);
 });

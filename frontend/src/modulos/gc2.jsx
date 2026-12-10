@@ -24,7 +24,7 @@ function edicion({ boleta, ...v }) {
 
 export default [
   {
-    id: 'mis-datos', titulo: 'Mis datos', roles: [ALUMNO],
+    id: 'mis-datos', titulo: 'Mis datos', roles: [ALUMNO], descripcion: 'Tu información personal, situación y domicilio.',
     Pantalla: ({ usuario }) => (
       <>
         <Bloque titulo="Mis datos y situación" ruta={(v) => `/alumnos/${v.boleta}`} fijos={{ boleta: usuario.boleta }} auto />
@@ -34,19 +34,19 @@ export default [
     ),
   },
   {
-    id: 'alumnos', titulo: 'Alumnos', roles: [ADMIN],
+    id: 'alumnos', titulo: 'Alumnos', roles: [ADMIN], descripcion: 'Busca, consulta y registra alumnos.',
     Pantalla: () => (
       <>
         <Bloque titulo="Buscar alumnos" campos={[{ nombre: 'criterio', requerido: true, ayuda: 'Boleta, CURP o nombre' }]}
           ruta={() => '/alumnos'} />
-        <Bloque titulo="Registrar alumno" metodo="POST" ruta={() => '/alumnos'} boton="Registrar"
+        <Bloque titulo="Registrar alumno" metodo="POST" ruta={() => '/alumnos'} boton="Registrar" exito="Alumno registrado; recibirá su contraseña temporal por correo."
           campos={PERSONALES.map((c) => ({ ...c, requerido: c.nombre !== 'segundoApellido' })).concat({ nombre: 'correo', requerido: true })} />
         <Bloque titulo="Consultar alumno" campos={[BOLETA]} ruta={(v) => `/alumnos/${v.boleta}`} query={() => null} />
       </>
     ),
   },
   {
-    id: 'expediente', titulo: 'Expediente y situación', roles: [ADMIN],
+    id: 'expediente', titulo: 'Expediente y situación', roles: [ADMIN], descripcion: 'Documentos entregados y cambios de situación administrativa.',
     Pantalla: () => (
       <>
         <Bloque titulo="Expediente" campos={[BOLETA]} ruta={(v) => `/alumnos/${v.boleta}/expediente`} query={() => null} />
