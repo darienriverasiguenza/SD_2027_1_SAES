@@ -25,9 +25,7 @@ Cada equipo elige su lenguaje. **Al elegirlo, el líder llena su fila** (runtime
 
 Los equipos se comunican **solo por HTTP + JSON según los contratos**, así que el lenguaje de cada uno no afecta a los demás.
 
-## Estado actual (2026-12-10)
-
-### Lo que ya funciona
+## Lo que ya funciona
 
 - **Portal:** https://main.d11jxoclpg0078.amplifyapp.com (Amplify Hosting, se publica solo al hacer merge a `main`). Login con Cognito y menú distinto por rol:
   - **Alumno:** inscripción y reinscripción con horario en vivo y validación automática, mis inscripciones, altas/cambios/bajas, calificaciones, mis datos.
@@ -46,26 +44,6 @@ Los equipos se comunican **solo por HTTP + JSON según los contratos**, así que
 
 - **CI/CD:** en cada PR, `validate` revisa el template, compila todas las Lambdas (Maven corre las pruebas de Java al compilar) y prueba y compila el portal; al hacer merge a `main`, `deploy` despliega backend y portal (GitHub Actions con rol OIDC, sin llaves guardadas).
 - **Datos de prueba** (`database/090_datos_prueba.sql`): materias C101–C201, grupos 1–6 del periodo 2027-1, alumnos `2027630001` (Ana), `2027630002` (Luis), `2027630003` (Marta), docentes Carlos, Laura y Sofía. Usuarios de Cognito: los 3 alumnos, el docente `1000000001` (Carlos) y el administrador `9000000001`.
-
-### Pendiente o desactualizado
-
-- **GC-5 sigue en modo `mixto`:** grupos, horarios y cupos son reales (GC-4), pero alumno, periodo, historial, límite de créditos y prerrequisitos son **simulados** (`gc5/dependencias.py`), porque GC-7 y GC-10 no existen y GC-4 no guarda prerrequisitos.
-- **Sin App Client M2M en Cognito:** GC-3, GC-5 y GC-6 reenvían el token del usuario al llamar a otro GC.
-- **El docente solo está limitado en el portal:** GC-6 todavía acepta consultas de un docente sobre grupos que no son suyos si llama directo a la API.
-- **Solo Carlos (`1000000001`) está ligado** a su registro de GC-3 (`docente.numero_empleado`); Laura y Sofía no tienen usuario.
-- **Node.js 22 (GC-6 y el CI) pierde soporte en Lambda el 2027-05-30:** hay que pasar las 3 Lambdas de GC-6 a `nodejs24.x` antes de esa fecha.
-- **Contratos sin actualizar** en `docs/contratos/`:
-  - GC-3: `GET /docentes/{id}/carga-academica` acepta `id = yo` para el rol Docente (el contrato solo dice Administrador).
-  - GC-5: `GET /movimientos-academicos` acepta el rol Alumno (solo sus movimientos).
-- **Documentos desactualizados:**
-  - `docs/aws-setup.md`, en "Estado actual" (2026-12-08), dice que las Lambdas aún no existen y que la BD está detenida.
-  - `services/gc-5-inscripciones/README.md` todavía describe el modo `simulado`.
-- **Seguridad pendiente:** CORS abierto (`*`), `saes-db` pública con el puerto 3306 abierto a internet (con SSL obligatorio), y falta la protección de `main` (ver abajo).
-- **Operación:**
-  - El CI no corre las pruebas de GC-2, GC-5 ni GC-6 (Python y Node).
-  - Los scripts SQL se aplican a mano desde CloudShell; el CI no los corre.
-  - La primera petición tras un rato sin uso tarda 5–10 s (arranque en frío de las Lambdas).
-  - Falta llenar la columna *Líder* de la tabla de equipos.
 
 ## Cómo arrancar (cada integrante)
 
