@@ -4,8 +4,13 @@
   --bien: #147d64; --bien-suave: #def7ec; --atento: #b7791f; --atento-suave: #fff4d6; --mal: #c53030; --mal-suave: #ffe5e5;
   --radio: 10px; --sombra: 0 1px 2px rgb(16 24 40 / .06), 0 1px 3px rgb(16 24 40 / .08);
   --sombra-alta: 0 10px 25px -5px rgb(16 24 40 / .12), 0 4px 10px -6px rgb(16 24 40 / .1);
-  --amplify-colors-brand-primary-80: var(--guinda); --amplify-colors-brand-primary-90: var(--guinda-2);
-  --amplify-colors-brand-primary-100: var(--guinda); --amplify-colors-brand-primary-10: var(--guinda-suave);
+}
+/* Colores guinda también en los componentes de Amplify (login): sus variables viven en [data-amplify-theme]. */
+[data-amplify-theme] {
+  --amplify-colors-primary-10: #f6e9ee; --amplify-colors-primary-20: #ecd0db; --amplify-colors-primary-40: #c27b96;
+  --amplify-colors-primary-60: #8a2a4d; --amplify-colors-primary-80: #6b1d3a; --amplify-colors-primary-90: #561730; --amplify-colors-primary-100: #3d0f22;
+  --amplify-colors-brand-primary-10: #f6e9ee; --amplify-colors-brand-primary-80: #6b1d3a;
+  --amplify-colors-brand-primary-90: #561730; --amplify-colors-brand-primary-100: #3d0f22;
 }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--texto); background: var(--fondo); line-height: 1.45; }
