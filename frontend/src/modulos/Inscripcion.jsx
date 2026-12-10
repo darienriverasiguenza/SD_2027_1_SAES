@@ -32,12 +32,15 @@ function Proceso({ boleta, tipo }) {
   const [validacion, setValidacion] = useState(null);
   const [validadoPara, setValidadoPara] = useState(null);
   const [registro, setRegistro] = useState(null);
+  const [yaInscritos, setYaInscritos] = useState([]);
   const { ocupado, errores, ejecutar } = useAccion();
 
   useEffect(() => {
     ejecutar(async () => setElegibilidad(await api('GET', '/inscripciones/elegibilidad', { query: { boleta, tipoProceso: tipo } })));
     // Si GC-4 falla, el alumno puede escribir los ids de grupo a mano para no quedar bloqueado.
     api('GET', '/oferta-academica', { query: { periodo: PERIODO } }).then((o) => setOferta(aplanarOferta(o)), () => setOferta(null));
+    api('GET', '/inscripciones', { query: { boleta, periodo: PERIODO } })
+      .then((l) => setYaInscritos(l.filter((i) => i.estado === 'ACTIVA').map((i) => i.idGrupo)), () => {});
   }, [boleta, tipo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ids = oferta ? elegidos : leerIdsGrupo(textoIds);
@@ -100,7 +103,8 @@ function Proceso({ boleta, tipo }) {
               {grupos.map((g) => {
                 const elegido = elegidos.includes(g.id);
                 const lleno = g.disponibles != null && g.disponibles < 1;
-                const bloqueado = lleno || (otraElegida && !elegido);
+                const inscrito = yaInscritos.includes(g.id);
+                const bloqueado = lleno || inscrito || (otraElegida && !elegido);
                 return (
                   <button key={g.id} type="button" aria-pressed={elegido} disabled={bloqueado && !elegido}
                     className={`grupo-tarjeta ${elegido ? 'elegido' : ''} ${elegido && enChoque.has(g.id) ? 'choque' : ''}`}
@@ -108,7 +112,7 @@ function Proceso({ boleta, tipo }) {
                     <span className="marca" aria-hidden="true" />
                     <b>{g.grupo}</b>
                     <span className="sesiones">{g.horario || 'Sin horario'}</span>
-                    <Cupo disponibles={g.disponibles} cupoTotal={g.cupoTotal} />
+                    {inscrito ? <span className="chip bien">Ya inscrito</span> : <Cupo disponibles={g.disponibles} cupoTotal={g.cupoTotal} />}
                   </button>
                 );
               })}
