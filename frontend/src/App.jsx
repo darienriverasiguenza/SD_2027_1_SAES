@@ -53,7 +53,8 @@ function Portal({ salir }) {
   useEffect(() => {
     sesion().then((u) => {
       // Un docente solo trabaja con los grupos que tiene asignados en GC-3.
-      if (u.roles.includes(DOCENTE) && !u.roles.includes(ADMIN)) limitarGruposA(misGrupos());
+      promesaMisGrupos = null;
+      limitarGruposA(u.roles.includes(DOCENTE) && !u.roles.includes(ADMIN) ? misGrupos() : null);
       setUsuario(u);
     });
   }, []);

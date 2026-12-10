@@ -4,7 +4,6 @@ import { api } from '../api.js';
 import { Bloque, Cargando, Chip, Errores, PERIODO, Tabla, toast, useAccion, useCatalogo } from '../comunes.jsx';
 import { ADMIN, ALUMNO, DOCENTE, fijosAlumno, BOLETA } from './roles.js';
 
-const ID_EVALUACION = { nombre: 'idEvaluacion', etiqueta: 'Id evaluación', tipo: 'number', requerido: true };
 const ESTADOS = ['PENDIENTE', 'AUTORIZADA', 'RECHAZADA'];
 
 // Captura guiada: grupo -> evaluación -> lista editable (solo el docente guarda).
@@ -128,14 +127,18 @@ export default [
         <Bloque titulo="Solicitudes" ruta={() => '/solicitudes-correccion'} auto campos={[{ nombre: 'estado', tipo: 'select', opciones: ESTADOS }]} />
         {esAdmin ? (
           <Bloque titulo="Autorizar o rechazar" metodo="PATCH" ruta={(v) => `/solicitudes-correccion/${v.id}`}
-            campos={[{ nombre: 'id', etiqueta: 'Id solicitud', tipo: 'number', requerido: true },
+            campos={[{ nombre: 'id', etiqueta: 'Solicitud pendiente', tipo: 'solicitud', requerido: true },
               { nombre: 'decision', etiqueta: 'Decisión', tipo: 'select', opciones: ['AUTORIZADA', 'RECHAZADA'], requerido: true },
               { nombre: 'observaciones' }]}
             cuerpo={({ id, ...resto }) => resto} />
         ) : (
           <Bloque titulo="Solicitar corrección (acta cerrada)" metodo="POST" ruta={() => '/solicitudes-correccion'} boton="Solicitar"
-            campos={[ID_EVALUACION, BOLETA, { nombre: 'calificacionNueva', etiqueta: 'Calificación nueva', tipo: 'number', requerido: true },
-              { nombre: 'motivo', requerido: true }]} />
+            campos={[{ nombre: 'idGrupo', etiqueta: 'Grupo', tipo: 'grupo', requerido: true },
+              { nombre: 'idEvaluacion', etiqueta: 'Evaluación (acta cerrada)', tipo: 'evaluacion', requerido: true },
+              { nombre: 'boleta', etiqueta: 'Alumno', tipo: 'alumnoEvaluacion', requerido: true },
+              { nombre: 'calificacionNueva', etiqueta: 'Calificación nueva', tipo: 'number', requerido: true },
+              { nombre: 'motivo', requerido: true }]}
+            cuerpo={({ idGrupo, ...resto }) => resto} />
         )}
       </>
     ),
