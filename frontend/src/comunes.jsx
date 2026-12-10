@@ -68,13 +68,19 @@ const CATALOGOS = {
   materia: { ruta: '/materias', opcion: (m) => [m.clave, `${m.clave} · ${m.nombre}`, m] },
 };
 const cache = {};
+// Para un docente, los grupos se limitan a los de su carga académica (promesa de Set de ids).
+let gruposPermitidos = null;
+export function limitarGruposA(promesa) { gruposPermitidos = promesa; delete cache.grupo; }
 export function useCatalogo(tipo) {
   const def = CATALOGOS[tipo];
   const [estado, setEstado] = useState(() => (def ? cache[tipo]?.valor : null));
   useEffect(() => {
     if (!def) return undefined;
     let vivo = true;
-    cache[tipo] ??= { promesa: api('GET', def.ruta, { query: def.query?.() }).then((l) => l.map(def.opcion)) };
+    cache[tipo] ??= {
+      promesa: Promise.all([api('GET', def.ruta, { query: def.query?.() }), tipo === 'grupo' ? gruposPermitidos : null])
+        .then(([l, ids]) => (ids ? l.filter((g) => ids.has(g.id)) : l).map(def.opcion)),
+    };
     cache[tipo].promesa.then((v) => { cache[tipo].valor = v; if (vivo) setEstado(v); },
       () => { delete cache[tipo]; if (vivo) setEstado(false); });
     return () => { vivo = false; };

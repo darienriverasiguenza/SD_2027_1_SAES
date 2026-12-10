@@ -1,6 +1,6 @@
 // GC-3 Gestión de docentes.
 import { Bloque, Horario, PERIODO } from '../comunes.jsx';
-import { ADMIN } from './roles.js';
+import { ADMIN, DOCENTE as ROL_DOCENTE } from './roles.js';
 
 const ESTATUS = ['ACTIVO', 'INACTIVO', 'LICENCIA'];
 const ID = { nombre: 'id', etiqueta: 'Id', tipo: 'number', requerido: true };
@@ -34,6 +34,13 @@ function VistaCarga(carga) {
 }
 
 export default [
+  {
+    id: 'mi-carga', titulo: 'Mi carga académica', roles: [ROL_DOCENTE], descripcion: 'Tus materias, grupos y horario del periodo.',
+    Pantalla: () => (
+      <Bloque titulo={`Periodo ${PERIODO}`} ruta={() => '/docentes/yo/carga-academica'} auto vista={VistaCarga}
+        campos={[{ nombre: 'periodo', inicial: PERIODO }]} boton="Cambiar periodo" query={(v) => ({ periodo: v.periodo ?? PERIODO })} />
+    ),
+  },
   {
     id: 'docentes', titulo: 'Docentes', roles: [ADMIN], descripcion: 'Plantilla docente, sus datos y su carga académica.',
     Pantalla: () => (

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Authenticator, View } from '@aws-amplify/ui-react';
 import { api, sesion } from './api.js';
-import { PERIODO, Toasts } from './comunes.jsx';
+import { PERIODO, Toasts, limitarGruposA } from './comunes.jsx';
 import { ADMIN, ALUMNO, DOCENTE } from './modulos/roles.js';
 import gc1 from './modulos/gc1.jsx';
 import gc2 from './modulos/gc2.jsx';
@@ -50,7 +50,13 @@ function Portal({ salir }) {
   const [usuario, setUsuario] = useState(null);
   const [menuAbierto, setMenuAbierto] = useState(false);
   const hash = usarHash();
-  useEffect(() => { sesion().then(setUsuario); }, []);
+  useEffect(() => {
+    sesion().then((u) => {
+      // Un docente solo trabaja con los grupos que tiene asignados en GC-3.
+      if (u.roles.includes(DOCENTE) && !u.roles.includes(ADMIN)) limitarGruposA(misGrupos());
+      setUsuario(u);
+    });
+  }, []);
   useEffect(() => setMenuAbierto(false), [hash]);
   if (!usuario) return <div className="pantalla-carga"><span className="giro" aria-hidden="true" /> Preparando tu portal…</div>;
 
@@ -107,6 +113,14 @@ function Portal({ salir }) {
   );
 }
 
+// Ids de los grupos asignados al docente que inició sesión (vacío si GC-3 no lo tiene ligado).
+let promesaMisGrupos = null;
+function misGrupos() {
+  promesaMisGrupos ??= api('GET', '/docentes/yo/carga-academica', { query: { periodo: PERIODO } })
+    .then((c) => new Set(c.materias.flatMap((m) => m.grupos.map((g) => g.idGrupo))), () => new Set());
+  return promesaMisGrupos;
+}
+
 // Cifras rápidas por rol; si una consulta falla se muestra "—" sin romper la página.
 const CIFRAS = {
   [ALUMNO]: (u) => [
@@ -115,7 +129,7 @@ const CIFRAS = {
   ],
   [DOCENTE]: () => [
     ['Solicitudes de corrección', () => api('GET', '/solicitudes-correccion').then((l) => l.length), '#correcciones'],
-    ['Grupos del periodo', () => api('GET', '/grupos', { query: { periodo: PERIODO } }).then((l) => l.length), '#captura'],
+    ['Mis grupos', () => misGrupos().then((s) => s.size), '#mi-carga'],
   ],
   [ADMIN]: () => [
     ['Docentes', () => api('GET', '/docentes').then((l) => l.length), '#docentes'],
