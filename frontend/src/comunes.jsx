@@ -1,9 +1,39 @@
-// Piezas reutilizables: cada pantalla del portal se arma con Consulta (GET -> tabla) y Accion (POST/PUT/PATCH).
+// Piezas reutilizables: cada pantalla del portal se arma con Bloque (formulario -> API -> resultado).
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
-import { convertir, etiqueta, textoCelda } from './logica.js';
+import { DIAS_SEMANA, bloquesHorario, convertir, etiqueta, textoCelda } from './logica.js';
 
 export const PERIODO = import.meta.env.VITE_PERIODO;
+
+// Al guardar algo se avisa a las consultas abiertas para que se refresquen solas.
+const CAMBIO = 'saes:cambio';
+export const avisarCambio = () => dispatchEvent(new Event(CAMBIO));
+export function useAlCambiar(fn) {
+  useEffect(() => { addEventListener(CAMBIO, fn); return () => removeEventListener(CAMBIO, fn); });
+}
+
+// Avisos flotantes (toast) para confirmar acciones sin perder de vista la pantalla.
+export function toast(texto, tipo = 'exito') {
+  dispatchEvent(new CustomEvent('saes:toast', { detail: { texto, tipo, id: Date.now() + Math.random() } }));
+}
+export function Toasts() {
+  const [lista, setLista] = useState([]);
+  useEffect(() => {
+    const nuevo = (e) => {
+      setLista((l) => [...l, e.detail]);
+      setTimeout(() => setLista((l) => l.filter((t) => t.id !== e.detail.id)), 4500);
+    };
+    addEventListener('saes:toast', nuevo);
+    return () => removeEventListener('saes:toast', nuevo);
+  }, []);
+  return (
+    <div className="toasts" role="status" aria-live="polite">
+      {lista.map((t) => <div key={t.id} className={`toast ${t.tipo}`}>{t.tipo === 'exito' ? '✓' : '!'} {t.texto}</div>)}
+    </div>
+  );
+}
+
+export const Cargando = ({ texto = 'Cargando…' }) => <p className="cargando"><span className="giro" aria-hidden="true" />{texto}</p>;
 
 export function Errores({ lineas }) {
   if (!lineas?.length) return null;
@@ -14,13 +44,185 @@ export function Errores({ lineas }) {
   );
 }
 
+// Chip de color para estados conocidos (ACTIVA, PENDIENTE, BAJA_TEMPORAL...).
+const TONOS = {
+  bien: ['ACTIVA', 'ACTIVO', 'AUTORIZADA', 'APLICADA', 'CONFIRMADA', 'REGULAR', 'APROBADO', 'PUBLICADA', 'ABIERTA', 'VIGENTE'],
+  atento: ['PENDIENTE', 'IRREGULAR', 'LICENCIA', 'BAJA_TEMPORAL', 'BORRADOR'],
+  mal: ['BAJA', 'RECHAZADA', 'INACTIVO', 'BAJA_DEFINITIVA', 'REPROBADO', 'CERRADA'],
+};
+export function Chip({ valor }) {
+  const v = String(valor);
+  const tono = Object.keys(TONOS).find((k) => TONOS[k].includes(v)) ?? 'neutro';
+  return <span className={`chip ${tono}`}>{etiqueta(v.toLowerCase().replace(/_/g, ' '))}</span>;
+}
+const ES_ESTADO = /^(estado|estatus|situacion|situacionActual|resultado|estadoActa|decision)$/;
+const celda = (k, v) => (ES_ESTADO.test(k) && v != null && typeof v === 'string' ? <Chip valor={v} /> : textoCelda(k, v));
+
+// Catálogos para elegir en lugar de escribir ids. Se piden una vez y se comparten entre pantallas.
+const CATALOGOS = {
+  grupo: {
+    ruta: '/grupos', query: () => ({ periodo: PERIODO }),
+    opcion: (g) => [g.id, `${g.claveGrupo} · ${g.claveMateria} (${g.disponibles ?? '?'} lugares)`, g],
+  },
+  docente: { ruta: '/docentes', opcion: (d) => [d.idDocente, `${d.nombre} ${d.apellidos} · ${d.estatus}`, d] },
+  materia: { ruta: '/materias', opcion: (m) => [m.clave, `${m.clave} · ${m.nombre}`, m] },
+};
+const cache = {};
+export function useCatalogo(tipo) {
+  const def = CATALOGOS[tipo];
+  const [estado, setEstado] = useState(() => (def ? cache[tipo]?.valor : null));
+  useEffect(() => {
+    if (!def) return undefined;
+    let vivo = true;
+    cache[tipo] ??= { promesa: api('GET', def.ruta, { query: def.query?.() }).then((l) => l.map(def.opcion)) };
+    cache[tipo].promesa.then((v) => { cache[tipo].valor = v; if (vivo) setEstado(v); },
+      () => { delete cache[tipo]; if (vivo) setEstado(false); });
+    return () => { vivo = false; };
+  }, [tipo]); // eslint-disable-line react-hooks/exhaustive-deps
+  return estado; // undefined: cargando · false: no se pudo (se escribe a mano) · [[valor, texto, dato]]
+}
+addEventListener(CAMBIO, () => { for (const k of Object.keys(cache)) delete cache[k]; });
+
+function CampoCatalogo({ campo, props, alElegir }) {
+  const opciones = useCatalogo(campo.tipo);
+  if (opciones === false) return <input inputMode="numeric" placeholder={campo.ayuda ?? 'Escribe el id'} {...props} />;
+  return (
+    <select {...props} disabled={!opciones} onChange={(e) => { props.onChange(e); alElegir?.(opciones?.find(([v]) => String(v) === e.target.value)?.[2]); }}>
+      <option value="">{!opciones ? 'Cargando…' : campo.requerido ? 'Elige…' : 'Todos'}</option>
+      {opciones?.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+    </select>
+  );
+}
+
+// campos: [{ nombre, etiqueta?, tipo? (text|number|date|select|textarea|grupo|docente|materia), opciones?, requerido?, inicial?, ayuda? }]
+export function Formulario({ campos, boton, alEnviar, ocupado, secundario }) {
+  const [valores, setValores] = useState(() => Object.fromEntries(campos.map((c) => [c.nombre, c.inicial ?? ''])));
+  const poner = (n, v) => setValores((x) => ({ ...x, [n]: v }));
+  // Elegir un grupo llena la materia del formulario (si la pide), para no escribirla dos veces.
+  const alElegirGrupo = (g) => { if (g && campos.some((c) => c.nombre === 'claveMateria')) poner('claveMateria', g.claveMateria); };
+  return (
+    <form className="formulario" onSubmit={(e) => { e.preventDefault(); alEnviar(valores); }}>
+      {campos.map((c) => {
+        const props = { value: valores[c.nombre], required: c.requerido, onChange: (e) => poner(c.nombre, e.target.value) };
+        return (
+          <label key={c.nombre} className={c.tipo === 'textarea' ? 'ancho' : ''}>
+            <span>{c.etiqueta ?? etiqueta(c.nombre)}{c.requerido && <b className="req" aria-hidden="true"> *</b>}</span>
+            {c.tipo in CATALOGOS ? (
+              <CampoCatalogo campo={c} props={props} alElegir={c.tipo === 'grupo' ? alElegirGrupo : undefined} />
+            ) : c.tipo === 'select' ? (
+              <select {...props}>
+                <option value="">{c.requerido ? 'Elige…' : 'Todos'}</option>
+                {c.opciones.map((o) => <option key={o} value={o}>{etiqueta(o.toLowerCase().replace(/_/g, ' '))}</option>)}
+              </select>
+            ) : c.tipo === 'textarea' ? (
+              <textarea rows={4} placeholder={c.ayuda} {...props} />
+            ) : (
+              <input type={c.tipo === 'date' ? 'date' : 'text'} inputMode={c.tipo === 'number' ? 'decimal' : undefined}
+                placeholder={c.ayuda} {...props} />
+            )}
+          </label>
+        );
+      })}
+      <div className="acciones">
+        <button type="submit" disabled={ocupado}>{ocupado ? 'Procesando…' : boton}</button>
+        {secundario}
+      </div>
+    </form>
+  );
+}
+
+// columnas: [[clave, titulo?, formato?(fila) ]]; sin columnas usa las llaves de la primera fila.
+// Con más de 5 filas aparece un buscador que filtra en vivo.
+export function Tabla({ filas, columnas }) {
+  const [filtro, setFiltro] = useState('');
+  if (!filas.length) return <p className="vacio">Sin resultados.</p>;
+  const cols = columnas ?? Object.keys(filas[0]).filter((k) => typeof filas[0][k] !== 'object' || filas[0][k] === null).map((k) => [k]);
+  const f = filtro.trim().toLowerCase();
+  const visibles = f ? filas.filter((x) => JSON.stringify(x).toLowerCase().includes(f)) : filas;
+  return (
+    <>
+      {filas.length > 5 && (
+        <div className="filtro">
+          <input type="search" placeholder="Buscar en la tabla…" aria-label="Buscar en la tabla" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
+          <span>{visibles.length} de {filas.length}</span>
+        </div>
+      )}
+      <div className="desliza">
+        <table>
+          <thead><tr>{cols.map(([k, t]) => <th key={k}>{t ?? etiqueta(k)}</th>)}</tr></thead>
+          <tbody>
+            {visibles.map((fila, i) => (
+              <tr key={i}>{cols.map(([k, , fmt]) => <td key={k}>{fmt ? fmt(fila) : celda(k, fila[k])}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+// Objeto -> tarjeta de datos; listas de objetos anidadas se muestran como tabla.
+export function Detalle({ datos }) {
+  const tabla = (v) => Array.isArray(v) && v.some((x) => typeof x === 'object');
+  return (
+    <dl className="detalle">
+      {Object.entries(datos).map(([k, v]) => (
+        <div key={k} className={tabla(v) ? 'ancho' : ''}>
+          <dt>{etiqueta(k)}</dt>
+          <dd>{tabla(v) ? <Tabla filas={v} /> : celda(k, v)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function Resultado({ datos, columnas }) {
+  if (datos == null) return null;
+  if (Array.isArray(datos)) return <Tabla filas={datos} columnas={columnas} />;
+  if (typeof datos === 'object') return <Detalle datos={datos} />;
+  return <p>{String(datos)}</p>;
+}
+
+// Horario semanal: grupos [{ id, titulo, subtitulo, sesiones }] dibujados en una cuadrícula Lun–Sáb.
+export function Horario({ grupos, resaltar = new Set() }) {
+  const bloques = bloquesHorario(grupos);
+  if (!bloques.length) return <p className="vacio">Aún no hay clases en el horario.</p>;
+  const desde = Math.floor(Math.min(...bloques.map((b) => b.inicio)) / 60) * 60;
+  const hasta = Math.ceil(Math.max(...bloques.map((b) => b.fin)) / 60) * 60;
+  const dias = bloques.some((b) => b.dia === 5) ? 6 : 5;
+  const px = 0.9; // pixeles por minuto
+  const horas = Array.from({ length: (hasta - desde) / 60 }, (_, i) => desde + i * 60);
+  const color = (id) => `hsl(${(id * 67) % 360} 55% 92%)`;
+  return (
+    <div className="horario" style={{ '--dias': dias }}>
+      <div className="h-esquina" />
+      {DIAS_SEMANA.slice(0, dias).map((d) => <div key={d} className="h-dia">{etiqueta(d.toLowerCase()).slice(0, 3)}</div>)}
+      <div className="h-horas" style={{ height: (hasta - desde) * px }}>
+        {horas.map((h) => <span key={h} style={{ top: (h - desde) * px }}>{String(h / 60).padStart(2, '0')}:00</span>)}
+      </div>
+      {DIAS_SEMANA.slice(0, dias).map((d, i) => (
+        <div key={d} className="h-columna" style={{ height: (hasta - desde) * px }}>
+          {horas.map((h) => <i key={h} style={{ top: (h - desde) * px }} />)}
+          {bloques.filter((b) => b.dia === i).map((b, j) => (
+            <div key={j} className={`h-clase ${resaltar.has(b.id) ? 'choque' : ''}`}
+              style={{ top: (b.inicio - desde) * px, height: (b.fin - b.inicio) * px, background: resaltar.has(b.id) ? undefined : color(b.id) }}
+              title={`${b.titulo} · ${b.texto} · Aula ${b.aula}`}>
+              <strong>{b.titulo}</strong><small>{b.texto} · {b.aula}</small>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // Solo para Administrador: elige la boleta del alumno sobre el que trabaja.
 export function SelectorBoleta({ onElegir }) {
   const [texto, setTexto] = useState('');
   const valida = /^\d{10}$/.test(texto);
   return (
-    <form className="acciones" onSubmit={(e) => { e.preventDefault(); if (valida) onElegir(texto); }}>
-      <label>Boleta del alumno <input value={texto} onChange={(e) => setTexto(e.target.value.trim())} inputMode="numeric" maxLength={10} /></label>
+    <form className="acciones selector" onSubmit={(e) => { e.preventDefault(); if (valida) onElegir(texto); }}>
+      <label><span>Boleta del alumno</span><input value={texto} onChange={(e) => setTexto(e.target.value.trim())} inputMode="numeric" maxLength={10} placeholder="2027630001" /></label>
       <button type="submit" disabled={!valida}>Usar boleta</button>
     </form>
   );
@@ -38,110 +240,58 @@ export function useAccion() {
   return { ocupado, errores, ejecutar };
 }
 
-// campos: [{ nombre, etiqueta?, tipo? (text|number|date|select|textarea), opciones?, requerido?, inicial?, ayuda? }]
-export function Formulario({ campos, boton, alEnviar, ocupado }) {
-  const [valores, setValores] = useState(() => Object.fromEntries(campos.map((c) => [c.nombre, c.inicial ?? ''])));
-  const poner = (n, v) => setValores((x) => ({ ...x, [n]: v }));
-  return (
-    <form className="formulario" onSubmit={(e) => { e.preventDefault(); alEnviar(valores); }}>
-      {campos.map((c) => {
-        const props = { value: valores[c.nombre], required: c.requerido, onChange: (e) => poner(c.nombre, e.target.value) };
-        return (
-          <label key={c.nombre} className={c.tipo === 'textarea' ? 'ancho' : ''}>
-            {c.etiqueta ?? etiqueta(c.nombre)}{c.requerido && ' *'}
-            {c.tipo === 'select' ? (
-              <select {...props}>
-                <option value="">{c.requerido ? 'Elige…' : 'Todos'}</option>
-                {c.opciones.map((o) => <option key={o} value={o}>{o}</option>)}
-              </select>
-            ) : c.tipo === 'textarea' ? (
-              <textarea rows={4} placeholder={c.ayuda} {...props} />
-            ) : (
-              <input type={c.tipo === 'date' ? 'date' : 'text'} inputMode={c.tipo === 'number' ? 'decimal' : undefined}
-                placeholder={c.ayuda} {...props} />
-            )}
-          </label>
-        );
-      })}
-      <div className="acciones"><button type="submit" disabled={ocupado}>{boton}</button></div>
-    </form>
-  );
-}
-
-// columnas: [[clave, titulo?, formato?(fila) ]]; sin columnas usa las llaves de la primera fila.
-export function Tabla({ filas, columnas }) {
-  if (!filas.length) return <p>Sin resultados.</p>;
-  const cols = columnas ?? Object.keys(filas[0]).map((k) => [k]);
-  return (
-    <div className="desliza">
-      <table>
-        <thead><tr>{cols.map(([k, t]) => <th key={k}>{t ?? etiqueta(k)}</th>)}</tr></thead>
-        <tbody>
-          {filas.map((f, i) => (
-            <tr key={i}>{cols.map(([k, , fmt]) => <td key={k}>{fmt ? fmt(f) : textoCelda(k, f[k])}</td>)}</tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-// Objeto -> lista de definiciones; listas de objetos anidadas se muestran como tabla.
-export function Detalle({ datos }) {
-  return (
-    <dl className="detalle">
-      {Object.entries(datos).map(([k, v]) => (
-        <div key={k} className={Array.isArray(v) && v.some((x) => typeof x === 'object') ? 'ancho' : ''}>
-          <dt>{etiqueta(k)}</dt>
-          <dd>{Array.isArray(v) && v.some((x) => typeof x === 'object') ? <Tabla filas={v} /> : textoCelda(k, v)}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-export function Resultado({ datos, columnas }) {
-  if (datos == null) return null;
-  if (Array.isArray(datos)) return <Tabla filas={datos} columnas={columnas} />;
-  if (typeof datos === 'object') return <Detalle datos={datos} />;
-  return <p>{String(datos)}</p>;
-}
-
 // Bloque con título: formulario -> llamada a la API -> resultado.
 // fijos: valores que no se piden (p. ej. la boleta del alumno que inició sesión).
 // ruta(v) -> '/ruta' ; query(v) y cuerpo(v) opcionales (por omisión: GET manda v como query, el resto como cuerpo).
-// transformar(datos) -> filas para la tabla. auto: consulta al abrir.
-export function Bloque({ titulo, campos = [], fijos = {}, metodo = 'GET', ruta, query, cuerpo, boton, columnas, transformar, auto, exito }) {
+// transformar(datos) -> filas para la tabla; vista(datos) -> JSX propio en lugar de la tabla. auto: consulta al abrir y cada vez que otra acción guarda algo.
+// Las acciones (POST/PUT/PATCH) se muestran plegadas para que la pantalla empiece por la información.
+export function Bloque({ titulo, descripcion, campos = [], fijos = {}, metodo = 'GET', ruta, query, cuerpo, boton, columnas, transformar, auto, exito, abierto, vista }) {
   const visibles = campos.filter((c) => !(c.nombre in fijos));
   const { ocupado, errores, ejecutar } = useAccion();
   const [datos, setDatos] = useState(null);
-  const [hecho, setHecho] = useState(false);
+  const [ultimo, setUltimo] = useState(null);
+  const esConsulta = metodo === 'GET';
 
   const enviar = (texto) => ejecutar(async () => {
-    setHecho(false);
     const v = { ...convertir(visibles, texto), ...fijos };
     const r = await api(metodo, ruta(v), {
-      query: query ? query(v) : metodo === 'GET' ? v : undefined,
-      cuerpo: cuerpo ? cuerpo(v) : metodo === 'GET' ? undefined : v,
+      query: query ? query(v) : esConsulta ? v : undefined,
+      cuerpo: cuerpo ? cuerpo(v) : esConsulta ? undefined : v,
     });
     setDatos(transformar ? transformar(r) : r);
-    setHecho(true);
+    setUltimo(texto);
+    if (!esConsulta) { toast(exito ?? `${titulo}: listo.`); avisarCambio(); }
   });
 
-  // shortcut: auto solo se dispara al abrir; para refrescar se usa el botón.
   useEffect(() => { if (auto) enviar({}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useAlCambiar(() => { if (esConsulta && ultimo && !ocupado) enviar(ultimo); });
 
+  const contenido = (
+    <>
+      {descripcion && <p className="ayuda">{descripcion}</p>}
+      {(visibles.length > 0 || !auto) && (
+        <Formulario campos={visibles} boton={boton ?? (esConsulta ? 'Consultar' : 'Guardar')} alEnviar={enviar} ocupado={ocupado}
+          secundario={esConsulta && datos != null && <button type="button" className="secundario" onClick={() => enviar(ultimo ?? {})}>↻ Actualizar</button>} />
+      )}
+      {auto && visibles.length === 0 && <button className="secundario" onClick={() => enviar({})} disabled={ocupado}>↻ Actualizar</button>}
+      {ocupado && <Cargando />}
+      <Errores lineas={errores} />
+      {datos != null && (vista ? vista(datos) : <Resultado datos={datos} columnas={columnas} />)}
+    </>
+  );
+
+  if (!esConsulta && !abierto) {
+    return (
+      <details className="bloque accion">
+        <summary><span className="mas" aria-hidden="true">＋</span>{titulo}</summary>
+        {contenido}
+      </details>
+    );
+  }
   return (
     <section className="bloque">
       <h2>{titulo}</h2>
-      {(visibles.length > 0 || !auto) && (
-        <Formulario campos={visibles} boton={boton ?? (metodo === 'GET' ? 'Consultar' : 'Guardar')} alEnviar={enviar} ocupado={ocupado} />
-      )}
-      {auto && visibles.length === 0 && <button className="secundario" onClick={() => enviar({})} disabled={ocupado}>Actualizar</button>}
-      {ocupado && <p>Cargando…</p>}
-      <Errores lineas={errores} />
-      {hecho && metodo !== 'GET' && <div className="aviso exito" role="status">{exito ?? 'Listo, se guardó.'}</div>}
-      <Resultado datos={datos} columnas={columnas} />
+      {contenido}
     </section>
   );
 }

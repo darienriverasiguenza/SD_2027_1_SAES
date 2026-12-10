@@ -47,13 +47,16 @@ export function textoCelda(clave, valor) {
   return String(valor);
 }
 
+// Tipos de campo que viajan como número (los catálogos grupo y docente guardan el id).
+const NUMERICOS = ['number', 'grupo', 'docente'];
+
 // Valores del formulario (texto) -> tipos del contrato; los vacíos no se mandan.
 export function convertir(campos, valores) {
   const r = {};
   for (const c of campos) {
     const v = valores[c.nombre];
     if (v == null || v === '') continue;
-    r[c.nombre] = c.tipo === 'number' ? Number(v) : v;
+    r[c.nombre] = NUMERICOS.includes(c.tipo) ? Number(v) : v;
   }
   return r;
 }
@@ -80,6 +83,34 @@ export function aplanarOferta(oferta) {
     grupo: g.claveGrupo,
     disponibles: g.disponibles,
     cupoTotal: g.cupoTotal,
+    claveMateria: m.clave,
+    nombreMateria: m.nombre,
+    sesiones: g.sesiones ?? [],
     horario: (g.sesiones ?? []).map((s) => `${s.dia.slice(0, 3)} ${s.horaInicio}-${s.horaFin} ${s.aula}`).join(', '),
   })));
+}
+
+export const DIAS_SEMANA = DIAS;
+const minutos = (h) => { const [a, b] = h.split(':').map(Number); return a * 60 + b; };
+
+// Grupos con sesiones -> bloques para el horario semanal: columna del día y posición en minutos.
+export function bloquesHorario(grupos) {
+  return grupos.flatMap((g) => (g.sesiones ?? []).map((s) => ({
+    id: g.id, titulo: g.titulo, subtitulo: g.subtitulo, aula: s.aula,
+    dia: DIAS.indexOf(String(s.dia).toUpperCase()),
+    inicio: minutos(s.horaInicio), fin: minutos(s.horaFin), texto: `${s.horaInicio}–${s.horaFin}`,
+  }))).filter((b) => b.dia >= 0);
+}
+
+// Pares de grupos distintos con sesiones que se enciman el mismo día (aviso inmediato; GC-5 valida de verdad).
+export function choques(grupos) {
+  const b = bloquesHorario(grupos);
+  const ids = new Set();
+  for (let i = 0; i < b.length; i++) {
+    for (let j = i + 1; j < b.length; j++) {
+      const x = b[i]; const y = b[j];
+      if (x.id !== y.id && x.dia === y.dia && x.inicio < y.fin && y.inicio < x.fin) { ids.add(x.id); ids.add(y.id); }
+    }
+  }
+  return ids;
 }

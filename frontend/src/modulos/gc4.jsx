@@ -1,49 +1,85 @@
 // GC-4 Oferta académica.
 import { Bloque, PERIODO } from '../comunes.jsx';
-import { aplanarOferta, leerSesiones } from '../logica.js';
+import { leerSesiones } from '../logica.js';
 import { ADMIN, TODOS } from './roles.js';
 
-const ID_GRUPO = { nombre: 'id', etiqueta: 'Id grupo', tipo: 'number', requerido: true };
+const GRUPO = { nombre: 'id', etiqueta: 'Grupo', tipo: 'grupo', requerido: true };
+const MATERIA = { nombre: 'claveMateria', etiqueta: 'Materia', tipo: 'materia' };
+
+// Barra de ocupación de un grupo: verde con lugares, ámbar casi lleno, rojo lleno.
+export function Cupo({ disponibles, cupoTotal }) {
+  if (cupoTotal == null) return null;
+  const ocupados = cupoTotal - (disponibles ?? 0);
+  const pct = cupoTotal ? Math.round((ocupados / cupoTotal) * 100) : 100;
+  const tono = disponibles < 1 ? 'mal' : pct >= 80 ? 'atento' : 'bien';
+  return (
+    <div className="cupo" title={`${ocupados} de ${cupoTotal} lugares ocupados`}>
+      <div className={`cupo-barra ${tono}`}><i style={{ width: `${pct}%` }} /></div>
+      <small>{disponibles < 1 ? 'Sin lugares' : `${disponibles} lugares`}</small>
+    </div>
+  );
+}
+
+// Oferta por materia: una tarjeta por materia con sus grupos, horario y cupo.
+function VistaOferta(oferta) {
+  if (!oferta.length) return <p className="vacio">No hay oferta registrada para este periodo.</p>;
+  return (
+    <div className="materias">
+      {oferta.map((m) => (
+        <article key={m.clave} className="materia">
+          <header><strong>{m.nombre}</strong><span className="chip neutro">{m.clave} · {Number(m.creditos)} créditos</span></header>
+          {(m.grupos ?? []).map((g) => (
+            <div key={g.id} className="grupo-fila">
+              <b>{g.claveGrupo}</b>
+              <span className="sesiones">{(g.sesiones ?? []).map((s) => `${s.dia.slice(0, 3)} ${s.horaInicio}–${s.horaFin} · ${s.aula}`).join('  |  ') || 'Sin horario'}</span>
+              <Cupo disponibles={g.disponibles} cupoTotal={g.cupoTotal} />
+            </div>
+          ))}
+          {!m.grupos?.length && <p className="vacio">Sin grupos abiertos.</p>}
+        </article>
+      ))}
+    </div>
+  );
+}
 
 export default [
   {
-    id: 'oferta', titulo: 'Oferta académica', roles: TODOS,
+    id: 'oferta', titulo: 'Oferta académica', roles: TODOS, descripcion: 'Materias, grupos, horarios y lugares disponibles.',
     Pantalla: () => (
-      <Bloque titulo="Materias, grupos y horarios del periodo" ruta={() => '/oferta-academica'} auto
-        campos={[{ nombre: 'periodo', inicial: PERIODO, requerido: true }]} transformar={aplanarOferta}
+      <Bloque titulo={`Periodo ${PERIODO}`} ruta={() => '/oferta-academica'} auto vista={VistaOferta}
+        campos={[{ nombre: 'periodo', inicial: PERIODO, requerido: true }]} boton="Cambiar periodo"
         query={(v) => ({ periodo: v.periodo ?? PERIODO })} />
     ),
   },
   {
-    id: 'materias', titulo: 'Materias', roles: [ADMIN],
+    id: 'materias', titulo: 'Materias', roles: [ADMIN], descripcion: 'Catálogo de materias del plan de estudios.',
     Pantalla: () => (
       <>
-        <Bloque titulo="Catálogo de materias" ruta={() => '/materias'} auto campos={[{ nombre: 'periodo' }]} />
-        <Bloque titulo="Registrar materia" metodo="POST" ruta={() => '/materias'} boton="Registrar"
+        <Bloque titulo="Catálogo de materias" ruta={() => '/materias'} auto
+          columnas={[['clave'], ['nombre'], ['creditos', 'Créditos', (m) => Number(m.creditos)]]} />
+        <Bloque titulo="Registrar materia" metodo="POST" ruta={() => '/materias'} boton="Registrar" exito="Materia registrada."
           campos={[{ nombre: 'clave', requerido: true }, { nombre: 'nombre', requerido: true },
             { nombre: 'creditos', etiqueta: 'Créditos', tipo: 'number', requerido: true }, { nombre: 'descripcion', etiqueta: 'Descripción' }]} />
-        <Bloque titulo="Detalle de materia" ruta={(v) => `/materias/${encodeURIComponent(v.clave)}`} query={() => null}
-          campos={[{ nombre: 'clave', requerido: true }]} />
       </>
     ),
   },
   {
-    id: 'grupos', titulo: 'Grupos y horarios', roles: [ADMIN],
+    id: 'grupos', titulo: 'Grupos y horarios', roles: [ADMIN], descripcion: 'Grupos del periodo, su cupo y sus sesiones.',
     Pantalla: () => (
       <>
-        <Bloque titulo="Grupos" ruta={() => '/grupos'}
-          campos={[{ nombre: 'claveMateria', etiqueta: 'Clave de materia' }, { nombre: 'periodo', inicial: PERIODO }]} />
-        <Bloque titulo="Registrar grupo" metodo="POST" ruta={() => '/grupos'} boton="Registrar"
-          campos={[{ nombre: 'claveMateria', etiqueta: 'Clave de materia', requerido: true }, { nombre: 'claveGrupo', etiqueta: 'Clave de grupo', requerido: true },
+        <Bloque titulo="Grupos del periodo" ruta={() => '/grupos'} auto boton="Filtrar"
+          campos={[MATERIA, { nombre: 'periodo', inicial: PERIODO }]}
+          query={(v) => ({ periodo: PERIODO, ...v })}
+          columnas={[['id', 'Id'], ['claveGrupo', 'Grupo'], ['claveMateria', 'Materia'], ['periodo'],
+            ['cupo', 'Ocupación', (g) => <Cupo disponibles={g.disponibles} cupoTotal={g.cupoTotal} />]]} />
+        <Bloque titulo="Registrar grupo" metodo="POST" ruta={() => '/grupos'} boton="Registrar" exito="Grupo registrado."
+          campos={[{ ...MATERIA, requerido: true }, { nombre: 'claveGrupo', etiqueta: 'Clave de grupo', requerido: true, ayuda: '1CM1' },
             { nombre: 'periodo', inicial: PERIODO, requerido: true }, { nombre: 'cupoTotal', etiqueta: 'Cupo total', tipo: 'number', requerido: true }]} />
-        <Bloque titulo="Cupo de un grupo" ruta={(v) => `/grupos/${v.id}/cupo`} query={() => null} campos={[ID_GRUPO]} />
-        <Bloque titulo="Asignar cupo total" metodo="PUT" ruta={(v) => `/grupos/${v.id}/cupo`} cuerpo={({ cupoTotal }) => ({ cupoTotal })}
-          campos={[ID_GRUPO, { nombre: 'cupoTotal', etiqueta: 'Cupo total', tipo: 'number', requerido: true }]} />
-        <Bloque titulo="Horarios" ruta={() => '/horarios'}
-          campos={[{ nombre: 'grupoId', etiqueta: 'Id grupo', tipo: 'number' }, { nombre: 'periodo', inicial: PERIODO }]} />
+        <Bloque titulo="Cambiar cupo total" metodo="PUT" ruta={(v) => `/grupos/${v.id}/cupo`} cuerpo={({ cupoTotal }) => ({ cupoTotal })}
+          campos={[GRUPO, { nombre: 'cupoTotal', etiqueta: 'Cupo total', tipo: 'number', requerido: true }]} exito="Cupo actualizado." />
         <Bloque titulo="Asignar horario a un grupo" metodo="PUT" ruta={(v) => `/grupos/${v.id}/horario`}
-          cuerpo={(v) => ({ sesiones: leerSesiones(v.sesiones) })}
-          campos={[ID_GRUPO, { nombre: 'sesiones', etiqueta: 'Sesiones (una por línea)', tipo: 'textarea', requerido: true,
+          cuerpo={(v) => ({ sesiones: leerSesiones(v.sesiones) })} exito="Horario guardado."
+          campos={[GRUPO, { nombre: 'sesiones', etiqueta: 'Sesiones (una por línea)', tipo: 'textarea', requerido: true,
             ayuda: 'LUNES 07:00 08:30 A-101\nMIERCOLES 07:00 08:30 A-101' }]} />
       </>
     ),
