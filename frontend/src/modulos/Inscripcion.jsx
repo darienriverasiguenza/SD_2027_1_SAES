@@ -65,8 +65,7 @@ function Proceso({ boleta, tipo }) {
   if (registro) {
     return (
       <div className="exito-grande" role="status">
-        <div className="icono-ok" aria-hidden="true">✓</div>
-        <h2>¡{t.titulo} {registro.estado.toLowerCase()}!</h2>
+        <h2>{t.titulo} {registro.estado.toLowerCase()}</h2>
         <p>Tu folio es <strong>{registro.folio}</strong>. Puedes revisar tus materias y tu horario en “Mis inscripciones”.</p>
         <div className="acciones centro">
           <a className="boton" href="#mis-inscripciones">Ver mis inscripciones</a>
@@ -91,7 +90,7 @@ function Proceso({ boleta, tipo }) {
     <div className="inscripcion">
       <div className="columna-grupos">
         <h2>1. Elige tus grupos</h2>
-        <p className="ayuda">Toca un grupo para agregarlo. Solo puedes elegir un grupo por materia; el horario se arma a la derecha.</p>
+        <p className="ayuda">Selecciona un grupo para agregarlo. Solo puedes elegir un grupo por materia; el horario se arma a la derecha.</p>
         {oferta === undefined && <Cargando texto="Cargando oferta académica…" />}
         {porMateria.map(([materia, grupos]) => {
           const otraElegida = grupos.find((g) => elegidos.includes(g.id));
@@ -106,7 +105,7 @@ function Proceso({ boleta, tipo }) {
                   <button key={g.id} type="button" aria-pressed={elegido} disabled={bloqueado && !elegido}
                     className={`grupo-tarjeta ${elegido ? 'elegido' : ''} ${elegido && enChoque.has(g.id) ? 'choque' : ''}`}
                     onClick={() => alternar(g)}>
-                    <span className="marca" aria-hidden="true">{elegido ? '✓' : '+'}</span>
+                    <span className="marca" aria-hidden="true" />
                     <b>{g.grupo}</b>
                     <span className="sesiones">{g.horario || 'Sin horario'}</span>
                     <Cupo disponibles={g.disponibles} cupoTotal={g.cupoTotal} />
@@ -135,7 +134,7 @@ function Proceso({ boleta, tipo }) {
         {ids?.length > 0 && !validacion && <Cargando texto="Validando con Control Escolar…" />}
         {validacion && (
           <div className={`aviso ${validacion.valido ? 'exito' : 'error'}`} role="status">
-            <p>{validacion.valido ? '✓ ' : ''}{validacion.mensaje}</p>
+            <p>{validacion.mensaje}</p>
             {validacion.errores?.length > 0 && <ul>{validacion.errores.map((e, i) => <li key={i}>{e.detalle}</li>)}</ul>}
           </div>
         )}
@@ -164,7 +163,7 @@ function BotonComprobante({ boleta, folio }) {
   });
   return (
     <>
-      <button className="secundario" onClick={descargar} disabled={ocupado}>⬇ Comprobante (PDF)</button>
+      <button className="secundario" onClick={descargar} disabled={ocupado}>Descargar comprobante (PDF)</button>
       <Errores lineas={errores} />
     </>
   );
@@ -174,7 +173,7 @@ function DescargarComprobante({ boleta }) {
   const [folio, setFolio] = useState('');
   return (
     <details className="bloque accion">
-      <summary><span className="mas" aria-hidden="true">＋</span>Comprobante de una reinscripción anterior</summary>
+      <summary>Comprobante de una reinscripción anterior</summary>
       <label><span>Folio</span><input value={folio} onChange={(e) => setFolio(e.target.value.trim())} placeholder="R-2027-1-000123" /></label>
       {folio && <div className="acciones"><BotonComprobante key={folio} boleta={boleta} folio={folio} /></div>}
     </details>

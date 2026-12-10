@@ -87,7 +87,7 @@ function Captura({ usuario }) {
                     aria-label={`Calificación de ${f.boleta}`} inputMode="decimal" size={4} value={notas[f.boleta]}
                     onChange={(e) => setNotas({ ...notas, [f.boleta]: e.target.value })} />
                 : f.calificacion ?? '—')],
-              ['estado', '', (f) => (f.boleta in guardadas ? <span className="ok">✓ guardada</span> : null)],
+              ['estado', '', (f) => (f.boleta in guardadas ? <span className="ok">Guardada</span> : null)],
             ]} />
           )}
           {puedeGuardar && !cerrada && filas.length > 0 && (

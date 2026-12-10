@@ -11,8 +11,8 @@ import gc5 from './modulos/gc5.jsx';
 import gc6 from './modulos/gc6.jsx';
 
 const MODULOS = [
-  ['Inscripciones', '📝', gc5], ['Calificaciones', '🎓', gc6], ['Oferta académica', '📚', gc4],
-  ['Alumnos', '👥', gc2], ['Docentes', '🧑‍🏫', gc3], ['Cuenta', '⚙️', gc1],
+  ['Inscripciones', gc5], ['Calificaciones', gc6], ['Oferta académica', gc4],
+  ['Alumnos', gc2], ['Docentes', gc3], ['Cuenta', gc1],
 ];
 
 // Las altas de cuentas son de GC-2, por eso no hay registro (hideSignUp).
@@ -55,16 +55,16 @@ function Portal({ salir }) {
   if (!usuario) return <div className="pantalla-carga"><span className="giro" aria-hidden="true" /> Preparando tu portal…</div>;
 
   const menu = MODULOS
-    .map(([nombre, icono, pantallas]) => [nombre, icono, pantallas.filter((p) => p.roles.some((r) => usuario.roles.includes(r)))])
-    .filter(([, , pantallas]) => pantallas.length);
-  const todas = menu.flatMap(([nombre, icono, p]) => p.map((x) => ({ ...x, modulo: nombre, icono })));
+    .map(([nombre, pantallas]) => [nombre, pantallas.filter((p) => p.roles.some((r) => usuario.roles.includes(r)))])
+    .filter(([, pantallas]) => pantallas.length);
+  const todas = menu.flatMap(([nombre, p]) => p.map((x) => ({ ...x, modulo: nombre })));
   const actual = todas.find((p) => p.id === hash);
   const esAdmin = usuario.roles.includes(ADMIN);
 
   return (
     <>
       <header className="barra">
-        <button className="hamburguesa" aria-label="Abrir menú" aria-expanded={menuAbierto} onClick={() => setMenuAbierto(!menuAbierto)}>☰</button>
+        <button className="hamburguesa" aria-label="Abrir menú" aria-expanded={menuAbierto} onClick={() => setMenuAbierto(!menuAbierto)}>Menú</button>
         <a href="#" className="marca">SAES <small>Periodo {PERIODO}</small></a>
         <div className="perfil">
           <span className="avatar" aria-hidden="true">{iniciales(usuario)}</span>
@@ -77,10 +77,10 @@ function Portal({ salir }) {
       ) : (
         <div className="marco">
           <nav className={`menu ${menuAbierto ? 'abierto' : ''}`} aria-label="Pantallas">
-            <a href="#" className="inicio" aria-current={!actual ? 'page' : undefined}>🏠 Inicio</a>
-            {menu.map(([nombre, icono, pantallas]) => (
+            <a href="#" className="inicio" aria-current={!actual ? 'page' : undefined}>Inicio</a>
+            {menu.map(([nombre, pantallas]) => (
               <div key={nombre}>
-                <h3><span aria-hidden="true">{icono}</span> {nombre}</h3>
+                <h3>{nombre}</h3>
                 {pantallas.map((p) => (
                   <a key={p.id} href={`#${p.id}`} aria-current={p.id === actual?.id ? 'page' : undefined}>{p.titulo}</a>
                 ))}
@@ -137,27 +137,24 @@ function Cifra({ titulo, pedir, enlace }) {
 }
 
 function Inicio({ usuario, menu }) {
-  const hora = new Date().getHours();
-  const saludo = hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches';
   const rol = [ADMIN, DOCENTE, ALUMNO].find((r) => usuario.roles.includes(r));
   const cifras = rol ? CIFRAS[rol](usuario) : [];
   return (
     <div className="aparece">
-      <section className="bienvenida">
-        <h1>{saludo} 👋</h1>
-        <p>Sesión iniciada como <strong>{usuario.boleta}</strong> ({usuario.roles.join(', ')}). Periodo escolar <strong>{PERIODO}</strong>.</p>
-      </section>
+      <header className="encabezado-inicio">
+        <h1>Inicio</h1>
+        <p className="subtitulo">Periodo escolar {PERIODO} · {usuario.roles.join(', ')} · {usuario.boleta}</p>
+      </header>
       {cifras.length > 0 && <div className="cifras">{cifras.map(([t, p, e]) => <Cifra key={t} titulo={t} pedir={p} enlace={e} />)}</div>}
-      <h2>¿Qué quieres hacer?</h2>
-      {menu.map(([nombre, icono, pantallas]) => (
+      <h2>Accesos</h2>
+      {menu.map(([nombre, pantallas]) => (
         <section key={nombre} className="grupo-accesos">
-          <h3>{icono} {nombre}</h3>
+          <h3>{nombre}</h3>
           <div className="accesos">
             {pantallas.map((p) => (
               <a key={p.id} href={`#${p.id}`} className="acceso">
                 <strong>{p.titulo}</strong>
                 {p.descripcion && <small>{p.descripcion}</small>}
-                <span className="flecha" aria-hidden="true">→</span>
               </a>
             ))}
           </div>

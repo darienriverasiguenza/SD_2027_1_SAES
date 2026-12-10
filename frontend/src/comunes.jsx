@@ -28,7 +28,7 @@ export function Toasts() {
   }, []);
   return (
     <div className="toasts" role="status" aria-live="polite">
-      {lista.map((t) => <div key={t.id} className={`toast ${t.tipo}`}>{t.tipo === 'exito' ? '✓' : '!'} {t.texto}</div>)}
+      {lista.map((t) => <div key={t.id} className={`toast ${t.tipo}`}>{t.texto}</div>)}
     </div>
   );
 }
@@ -192,7 +192,7 @@ export function Horario({ grupos, resaltar = new Set() }) {
   const dias = bloques.some((b) => b.dia === 5) ? 6 : 5;
   const px = 0.9; // pixeles por minuto
   const horas = Array.from({ length: (hasta - desde) / 60 }, (_, i) => desde + i * 60);
-  const color = (id) => `hsl(${(id * 67) % 360} 55% 92%)`;
+  const color = () => "#f6e9ee"; // un solo tono institucional
   return (
     <div className="horario" style={{ '--dias': dias }}>
       <div className="h-esquina" />
@@ -271,9 +271,9 @@ export function Bloque({ titulo, descripcion, campos = [], fijos = {}, metodo = 
       {descripcion && <p className="ayuda">{descripcion}</p>}
       {(visibles.length > 0 || !auto) && (
         <Formulario campos={visibles} boton={boton ?? (esConsulta ? 'Consultar' : 'Guardar')} alEnviar={enviar} ocupado={ocupado}
-          secundario={esConsulta && datos != null && <button type="button" className="secundario" onClick={() => enviar(ultimo ?? {})}>↻ Actualizar</button>} />
+          secundario={esConsulta && datos != null && <button type="button" className="secundario" onClick={() => enviar(ultimo ?? {})}>Actualizar</button>} />
       )}
-      {auto && visibles.length === 0 && <button className="secundario" onClick={() => enviar({})} disabled={ocupado}>↻ Actualizar</button>}
+      {auto && visibles.length === 0 && <button className="secundario" onClick={() => enviar({})} disabled={ocupado}>Actualizar</button>}
       {ocupado && <Cargando />}
       <Errores lineas={errores} />
       {datos != null && (vista ? vista(datos) : <Resultado datos={datos} columnas={columnas} />)}
@@ -283,7 +283,7 @@ export function Bloque({ titulo, descripcion, campos = [], fijos = {}, metodo = 
   if (!esConsulta && !abierto) {
     return (
       <details className="bloque accion">
-        <summary><span className="mas" aria-hidden="true">＋</span>{titulo}</summary>
+        <summary>{titulo}</summary>
         {contenido}
       </details>
     );
