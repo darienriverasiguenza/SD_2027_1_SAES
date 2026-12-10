@@ -308,10 +308,16 @@ export function Bloque({ titulo, descripcion, campos = [], fijos = {}, metodo = 
 
   const enviar = (texto) => ejecutar(async () => {
     const v = { ...convertir(visibles, texto), ...fijos };
-    const r = await api(metodo, ruta(v), {
-      query: query ? query(v) : esConsulta ? v : undefined,
-      cuerpo: cuerpo ? cuerpo(v) : esConsulta ? undefined : v,
-    });
+    let r;
+    try {
+      r = await api(metodo, ruta(v), {
+        query: query ? query(v) : esConsulta ? v : undefined,
+        cuerpo: cuerpo ? cuerpo(v) : esConsulta ? undefined : v,
+      });
+    } catch (e) {
+      if (esConsulta) setDatos(null); // si la consulta falla no se queda el resultado de la búsqueda anterior
+      throw e;
+    }
     setDatos(transformar ? transformar(r) : r);
     setUltimo(texto);
     if (!esConsulta) { toast(exito ?? `${titulo}: listo.`); avisarCambio(); }
