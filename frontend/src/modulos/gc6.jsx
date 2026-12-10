@@ -106,7 +106,7 @@ function Captura({ usuario }) {
 
 export default [
   {
-    id: 'evaluaciones', titulo: 'Evaluaciones', roles: [DOCENTE, ADMIN], descripcion: 'Parciales y ponderaciones de cada grupo.',
+    id: 'evaluaciones', titulo: 'Evaluaciones', roles: [DOCENTE, ADMIN], descripcion: 'Parciales y ponderaciones de cada grupo. El acta se cierra desde Captura de calificaciones.',
     Pantalla: () => (
       <>
         <Bloque titulo="Evaluaciones de un grupo" ruta={() => '/evaluaciones'} boton="Ver evaluaciones"
@@ -117,8 +117,6 @@ export default [
             { nombre: 'claveMateria', etiqueta: 'Materia', tipo: 'materia', requerido: true }, { nombre: 'periodo', inicial: PERIODO, requerido: true },
             { nombre: 'nombre', requerido: true, ayuda: 'Primer parcial' },
             { nombre: 'ponderacion', etiqueta: 'Ponderación (%)', tipo: 'number', requerido: true }]} />
-        <Bloque titulo="Cerrar acta" metodo="PATCH" ruta={(v) => `/evaluaciones/${v.idEvaluacion}/acta`} boton="Cerrar acta"
-          campos={[ID_EVALUACION]} cuerpo={() => ({ estado: 'CERRADA' })} />
       </>
     ),
   },
