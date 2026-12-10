@@ -73,3 +73,6 @@ INSERT IGNORE INTO asignacion (id, id_docente, clave_materia, id_grupo) VALUES
   (1, 1, 'C101', 1),
   (2, 1, 'C102', 2),
   (3, 3, 'C103', 3);
+
+-- Carlos inicia sesión con el usuario 1000000001 (requiere 053_gc3_numero_empleado.sql).
+UPDATE docente SET numero_empleado = '1000000001' WHERE id = 1;

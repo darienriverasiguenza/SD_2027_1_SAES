@@ -144,6 +144,28 @@ class ConsultarCargaAcademicaHandlerTest {
                 .handleRequest(evento("consultar_carga_academica_ok"), null), 500, "ERROR_INTERNO");
     }
 
+    /** Evento de un docente que pide su propia carga (id "yo"). */
+    private static com.amazonaws.services.lambda.runtime.events.APIGatewayV2HTTPEvent propia(String rol) throws Exception {
+        var event = evento("consultar_carga_academica_ok");
+        event.setPathParameters(Map.of("id", "yo"));
+        event.getRequestContext().getAuthorizer().getJwt().setClaims(Map.of("cognito:groups", "[" + rol + "]", "username", "1000000001"));
+        return event;
+    }
+
+    @Test void docenteConsultaSuPropiaCarga() throws Exception {
+        var res = handler(true, new String[]{"C101"}, new long[]{501}, new Gc4Client()).handleRequest(propia("Docente"), null);
+        respuesta(res, 200, null);
+        assertEquals(7L, MAPPER.readTree(res.getBody()).get("idDocente").asLong());
+    }
+
+    @Test void docenteSinVinculoDevuelve404() throws Exception {
+        respuesta(handler(false, new String[0], new long[0], new Gc4Client()).handleRequest(propia("Docente"), null), 404, "DOCENTE_NO_VINCULADO");
+    }
+
+    @Test void alumnoNoPuedePedirCargaPropia() throws Exception {
+        respuesta(handler(true, new String[0], new long[0], new Gc4Client()).handleRequest(propia("Alumno"), null), 403, "SIN_PERMISO");
+    }
+
     /** Arma el handler con una conexión simulada: existeDocente y la lista de asignaciones (materia, grupo). */
     private static ConsultarCargaAcademicaHandler handler(boolean existeDocente, String[] materias, long[] grupos, Gc4Client gc4) throws Exception {
         Connection conn = mock(Connection.class);
@@ -152,6 +174,7 @@ class ConsultarCargaAcademicaHandlerTest {
         when(conn.prepareStatement(startsWith("SELECT id FROM docente"))).thenReturn(psDocente);
         when(psDocente.executeQuery()).thenReturn(rsDocente);
         when(rsDocente.next()).thenReturn(existeDocente);
+        when(rsDocente.getLong("id")).thenReturn(7L);
 
         PreparedStatement psAsignaciones = mock(PreparedStatement.class);
         ResultSet rsAsignaciones = mock(ResultSet.class);
