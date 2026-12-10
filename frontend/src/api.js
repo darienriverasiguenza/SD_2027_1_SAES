@@ -22,7 +22,8 @@ export async function sesion() {
   return { boleta: datos.username, roles: datos['cognito:groups'] ?? [] };
 }
 
-export async function api(metodo, ruta, { query, cuerpo } = {}) {
+// binario: true -> devuelve un Blob (p. ej. el comprobante PDF de GC-5).
+export async function api(metodo, ruta, { query, cuerpo, binario } = {}) {
   const { tokens } = await fetchAuthSession();
   const url = new URL(BASE + ruta);
   for (const [k, v] of Object.entries(query ?? {})) if (v != null && v !== '') url.searchParams.set(k, v);
@@ -34,6 +35,7 @@ export async function api(metodo, ruta, { query, cuerpo } = {}) {
     },
     body: cuerpo ? JSON.stringify(cuerpo) : undefined,
   });
+  if (binario && r.ok) return r.blob();
   const datos = await r.json().catch(() => null);
   if (!r.ok) throw new ErrorApi(r.status, datos);
   return datos;

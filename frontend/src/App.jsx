@@ -1,8 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Authenticator } from '@aws-amplify/ui-react';
 import { sesion } from './api.js';
-import Inscripcion from './Inscripcion.jsx';
-import MisInscripciones from './MisInscripciones.jsx';
+import { ADMIN } from './modulos/roles.js';
+import gc1 from './modulos/gc1.jsx';
+import gc2 from './modulos/gc2.jsx';
+import gc3 from './modulos/gc3.jsx';
+import gc4 from './modulos/gc4.jsx';
+import gc5 from './modulos/gc5.jsx';
+import gc6 from './modulos/gc6.jsx';
+
+const MODULOS = [
+  ['Inscripciones', gc5], ['Calificaciones', gc6], ['Oferta académica', gc4],
+  ['Alumnos', gc2], ['Docentes', gc3], ['Cuenta', gc1],
+];
 
 // Las altas de cuentas son de GC-2, por eso no hay registro (hideSignUp).
 const campos = { signIn: { username: { label: 'Boleta o número de empleado', placeholder: '10 dígitos' } } };
@@ -15,35 +25,55 @@ export default function App() {
   );
 }
 
+function usarHash() {
+  const [hash, setHash] = useState(() => location.hash.slice(1));
+  useEffect(() => {
+    const cambio = () => setHash(location.hash.slice(1));
+    addEventListener('hashchange', cambio);
+    return () => removeEventListener('hashchange', cambio);
+  }, []);
+  return hash;
+}
+
 function Portal({ salir }) {
   const [usuario, setUsuario] = useState(null);
-  const [pantalla, setPantalla] = useState('inscripcion');
+  const hash = usarHash();
   useEffect(() => { sesion().then(setUsuario); }, []);
   if (!usuario) return <p className="contenido">Cargando…</p>;
 
-  const esAdmin = usuario.roles.includes('Administrador');
-  if (!esAdmin && !usuario.roles.includes('Alumno')) {
-    return <Aviso salir={salir}>Estas pantallas son para alumnos y administradores.</Aviso>;
-  }
+  const menu = MODULOS
+    .map(([nombre, pantallas]) => [nombre, pantallas.filter((p) => p.roles.some((r) => usuario.roles.includes(r)))])
+    .filter(([, pantallas]) => pantallas.length);
+  const todas = menu.flatMap(([, p]) => p);
+  const actual = todas.find((p) => p.id === hash) ?? todas[0];
+  const esAdmin = usuario.roles.includes(ADMIN);
+
   return (
     <>
       <header className="barra">
-        <strong>SAES · Inscripciones</strong>
-        <nav>
-          <button aria-pressed={pantalla === 'inscripcion'} onClick={() => setPantalla('inscripcion')}>Inscribirme</button>
-          <button aria-pressed={pantalla === 'consulta'} onClick={() => setPantalla('consulta')}>Mis inscripciones</button>
-        </nav>
-        <span>{usuario.boleta} <button onClick={salir}>Salir</button></span>
+        <strong>SAES</strong>
+        <span>{usuario.boleta} · {usuario.roles.join(', ') || 'sin rol'} <button onClick={salir}>Salir</button></span>
       </header>
-      <main className="contenido">
-        {pantalla === 'inscripcion'
-          ? <Inscripcion usuario={usuario} esAdmin={esAdmin} />
-          : <MisInscripciones usuario={usuario} esAdmin={esAdmin} />}
-      </main>
+      {!actual ? (
+        <main className="contenido"><p>Tu cuenta no tiene un rol asignado (Alumno, Docente o Administrador). Pide a la administración que te lo asigne.</p></main>
+      ) : (
+        <div className="marco">
+          <nav className="menu" aria-label="Pantallas">
+            {menu.map(([nombre, pantallas]) => (
+              <div key={nombre}>
+                <h3>{nombre}</h3>
+                {pantallas.map((p) => (
+                  <a key={p.id} href={`#${p.id}`} aria-current={p === actual ? 'page' : undefined}>{p.titulo}</a>
+                ))}
+              </div>
+            ))}
+          </nav>
+          <main className="contenido">
+            <h1>{actual.titulo}</h1>
+            <actual.Pantalla key={actual.id} usuario={usuario} esAdmin={esAdmin} />
+          </main>
+        </div>
+      )}
     </>
   );
-}
-
-function Aviso({ children, salir }) {
-  return <main className="contenido"><p>{children}</p><button onClick={salir}>Salir</button></main>;
 }

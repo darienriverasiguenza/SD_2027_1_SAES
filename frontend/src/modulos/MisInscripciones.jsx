@@ -1,10 +1,8 @@
 // Tarea "Consulta de inscripciones": materias y grupos inscritos y su estado.
 // Contrato GC-5: GET /inscripciones?boleta&periodo.
 import { useEffect, useState } from 'react';
-import { api } from './api.js';
-import { Errores, SelectorBoleta } from './comunes.jsx';
-
-const PERIODO = import.meta.env.VITE_PERIODO;
+import { api } from '../api.js';
+import { Errores, PERIODO, SelectorBoleta } from '../comunes.jsx';
 
 export default function MisInscripciones({ usuario, esAdmin }) {
   const [boleta, setBoleta] = useState(esAdmin ? '' : usuario.boleta);
@@ -21,7 +19,7 @@ export default function MisInscripciones({ usuario, esAdmin }) {
 
   return (
     <section>
-      <h1>{esAdmin ? 'Inscripciones del alumno' : 'Mis inscripciones'} · periodo {PERIODO}</h1>
+      <p className="subtitulo">Periodo {PERIODO}</p>
       {esAdmin && <SelectorBoleta onElegir={setBoleta} />}
       <Errores lineas={errores} />
       {boleta && !lista && !errores.length && <p>Cargando…</p>}

@@ -30,3 +30,56 @@ export function mismaSeleccion(a, b) {
   const y = [...b].sort((m, n) => m - n);
   return x.every((v, i) => v === y[i]);
 }
+
+// "claveMateria" -> "Clave materia" (encabezados de tabla y etiquetas genéricas).
+export function etiqueta(clave) {
+  const t = clave.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+// Valor de una celda en texto: fechas legibles, listas unidas y objetos resumidos.
+export function textoCelda(clave, valor) {
+  if (valor == null || valor === '') return '—';
+  if (typeof valor === 'boolean') return valor ? 'Sí' : 'No';
+  if (Array.isArray(valor)) return valor.map((x) => textoCelda('', x)).join('; ') || '—';
+  if (typeof valor === 'object') return Object.values(valor).filter((x) => x != null && x !== '').map((x) => textoCelda('', x)).join(' · ');
+  if (/^fecha/i.test(clave) && !Number.isNaN(Date.parse(valor))) return new Date(valor).toLocaleString('es-MX');
+  return String(valor);
+}
+
+// Valores del formulario (texto) -> tipos del contrato; los vacíos no se mandan.
+export function convertir(campos, valores) {
+  const r = {};
+  for (const c of campos) {
+    const v = valores[c.nombre];
+    if (v == null || v === '') continue;
+    r[c.nombre] = c.tipo === 'number' ? Number(v) : v;
+  }
+  return r;
+}
+
+const DIAS = ['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
+// "LUNES 07:00 08:30 A-101" (una sesión por línea) -> [{dia, horaInicio, horaFin, aula}].
+export function leerSesiones(texto) {
+  return String(texto ?? '').split('\n').map((l) => l.trim()).filter(Boolean).map((linea, i) => {
+    const [dia, horaInicio, horaFin, ...aula] = linea.split(/\s+/);
+    const hora = /^\d{2}:\d{2}$/;
+    if (!DIAS.includes(dia?.toUpperCase()) || !hora.test(horaInicio) || !hora.test(horaFin) || !aula.length) {
+      throw new Error(`Línea ${i + 1}: usa el formato "LUNES 07:00 08:30 A-101".`);
+    }
+    return { dia: dia.toUpperCase(), horaInicio, horaFin, aula: aula.join(' ') };
+  });
+}
+
+// Oferta de GC-4 (materias con grupos y sesiones) -> una fila por grupo.
+export function aplanarOferta(oferta) {
+  return (oferta ?? []).flatMap((m) => (m.grupos ?? []).map((g) => ({
+    id: g.id,
+    materia: `${m.clave} · ${m.nombre}`,
+    creditos: m.creditos,
+    grupo: g.claveGrupo,
+    disponibles: g.disponibles,
+    cupoTotal: g.cupoTotal,
+    horario: (g.sesiones ?? []).map((s) => `${s.dia.slice(0, 3)} ${s.horaInicio}-${s.horaFin} ${s.aula}`).join(', '),
+  })));
+}
