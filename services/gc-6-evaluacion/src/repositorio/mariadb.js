@@ -199,6 +199,10 @@ export function crearRepositorio(db) {
       await db.query(`UPDATE consolidacion SET estado = 'PUBLICADA' WHERE id = ?`, [id]);
       return this.obtenerConsolidacion(id);
     },
+    async boletasDeConsolidacion(id) {
+      const [filas] = await db.query('SELECT DISTINCT boleta FROM resultado WHERE id_consolidacion = ? ORDER BY boleta', [id]);
+      return filas.map((f) => f.boleta);
+    },
     // Último resultado publicado de cada materia del alumno
     async resultadosPublicados({ boleta, periodo }) {
       const rs = await filas(

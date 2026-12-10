@@ -209,6 +209,22 @@ class RepositorioAlumnos:
                 "UPDATE alumno SET situacion_actual = %s WHERE id = %s", (situacion, alumno_id)
             )
 
+    def guardar_aviso(self, id_evento, boleta, origen, tipo, mensaje):
+        # INSERT IGNORE: SQS puede entregar el mismo mensaje dos veces; (id_evento, boleta) es único.
+        with self.conexion.cursor() as cur:
+            cur.execute(
+                "INSERT IGNORE INTO aviso (id_evento, boleta, origen, tipo, mensaje) VALUES (%s, %s, %s, %s, %s)",
+                (id_evento, boleta, origen, tipo, mensaje),
+            )
+
+    def avisos(self, boleta, limite=50):
+        with self.conexion.cursor() as cur:
+            cur.execute(
+                "SELECT origen, tipo, mensaje, fecha FROM aviso WHERE boleta = %s ORDER BY fecha DESC, id DESC LIMIT %s",
+                (boleta, limite),
+            )
+            return [{"origen": f["origen"], "tipo": f["tipo"], "mensaje": f["mensaje"], "fecha": f["fecha"]} for f in cur.fetchall()]
+
     def historial(self, alumno_id):
         with self.conexion.cursor() as cur:
             cur.execute(

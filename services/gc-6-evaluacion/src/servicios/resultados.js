@@ -3,6 +3,7 @@
 
 import { tieneRol } from '../lib/auth.js';
 import { conflicto, datosInvalidos, noEncontrado } from '../lib/errores.js';
+import { publicarEvento } from '../lib/eventos.js';
 
 export const CALIFICACION_APROBATORIA = 6;
 const redondear = (n) => Math.round(n * 100) / 100;
@@ -34,7 +35,7 @@ export function calcularResultados(evaluaciones, calificaciones) {
   });
 }
 
-export function crearResultadosService({ repo }) {
+export function crearResultadosService({ repo, publicar = publicarEvento }) {
   return {
     // POST /consolidaciones {periodo, claveMateria?} → 201 Consolidacion
     async consolidar({ cuerpo }) {
@@ -64,7 +65,13 @@ export function crearResultadosService({ repo }) {
       const consolidacion = await repo.obtenerConsolidacion(ruta.id);
       if (!consolidacion) throw noEncontrado('CONSOLIDACION_NO_ENCONTRADA', 'La consolidación no existe.');
       if (consolidacion.estado === 'PUBLICADA') throw conflicto('YA_PUBLICADA', 'Los resultados ya están publicados.');
-      return { status: 200, cuerpo: await repo.publicarConsolidacion(consolidacion.id) };
+      const publicada = await repo.publicarConsolidacion(consolidacion.id);
+      // Aviso a los alumnos (GC-2 lo recibe por su cola SQS).
+      await publicar('RESULTADOS_PUBLICADOS', {
+        idConsolidacion: publicada.id, periodo: publicada.periodo, claveMateria: publicada.claveMateria,
+        boletas: await repo.boletasDeConsolidacion(publicada.id),
+      });
+      return { status: 200, cuerpo: publicada };
     },
 
     // GET /alumnos/{boleta}/calificaciones?periodo → 200 List<CalificacionMateria>

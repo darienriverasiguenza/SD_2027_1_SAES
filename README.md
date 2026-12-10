@@ -31,7 +31,7 @@ Los equipos se comunican **solo por HTTP + JSON según los contratos**, así que
   - **Alumno:** inscripción y reinscripción con horario en vivo y validación automática, mis inscripciones, altas/cambios/bajas, calificaciones, mis datos.
   - **Docente:** solo ve **sus** grupos (los asignados en GC-3), mi carga académica, alumnos por grupo, evaluaciones, captura de calificaciones con cierre de acta, solicitudes de corrección.
   - **Administrador:** alumnos, expediente, docentes, asignaciones, materias, grupos, horarios, bitácora de movimientos, consolidación, roles.
-- **API:** `https://nplor7qpr0.execute-api.us-east-2.amazonaws.com/api/v1`, 36 Lambdas de los 6 GC desplegadas en el stack `saes-dev` (tabla de arriba). Toda ruta exige token de Cognito (sin token → 401), salvo las 4 de inicio de sesión y recuperación de contraseña de GC-1, y cada Lambda revisa el rol (→ 403).
+- **API:** `https://nplor7qpr0.execute-api.us-east-2.amazonaws.com/api/v1`, 40 Lambdas de los 6 GC desplegadas en el stack `saes-dev` (tabla de arriba). Toda ruta exige token de Cognito (sin token → 401), salvo las 4 de inicio de sesión y recuperación de contraseña de GC-1, y cada Lambda revisa el rol (→ 403).
 - **Base de datos:** `saes-db` (MariaDB 11.8 en RDS), un esquema por GC. Los scripts de `database/` están aplicados hasta `091`.
 - **Comunicación entre GC** (siempre por la API, nunca leyendo la BD de otro):
 
@@ -41,6 +41,9 @@ Los equipos se comunican **solo por HTTP + JSON según los contratos**, así que
   | GC-5 | GC-4 | Grupos y horarios reales; descontar/devolver lugares (invoca la Lambda de cupos con la identidad de servicio `servicio-gc5`) |
   | GC-6 | GC-5 | Lista de alumnos inscritos en un grupo para capturar calificaciones |
   | GC-2 | Cognito | Crear la cuenta del alumno al registrarlo (usuario = boleta) |
+  | GC-4 | GC-3 (SNS → SQS `Gc4CambiosQueue`) | Avisar al docente cuando cambia el horario o el cupo de su grupo (pantalla *Mis avisos*) |
+  | GC-5 | GC-2 (SNS `Gc5EventosTopic` → SQS `Gc2AvisosQueue`) | Avisar al alumno de su inscripción, reinscripción y movimientos |
+  | GC-6 | GC-2 (SNS `Gc6EventosTopic` → SQS `Gc2AvisosQueue`) | Avisar al alumno cuando se publican sus calificaciones |
 
 - **CI/CD:** en cada PR, `validate` revisa el template, compila todas las Lambdas (Maven corre las pruebas de Java al compilar) y prueba y compila el portal; al hacer merge a `main`, `deploy` despliega backend y portal (GitHub Actions con rol OIDC, sin llaves guardadas).
 - **Datos de prueba** (`database/090_datos_prueba.sql`): materias C101–C201, grupos 1–6 del periodo 2027-1, alumnos `2027630001` (Ana), `2027630002` (Luis), `2027630003` (Marta), docentes Carlos, Laura y Sofía. Usuarios de Cognito: los 3 alumnos, el docente `1000000001` (Carlos) y el administrador `9000000001`.

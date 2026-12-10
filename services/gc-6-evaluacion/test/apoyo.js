@@ -114,6 +114,9 @@ export function crearRepositorioMemoria() {
       t.consolidaciones.find((c) => c.id === id).estado = 'PUBLICADA';
       return this.obtenerConsolidacion(id);
     },
+    async boletasDeConsolidacion(id) {
+      return [...new Set(t.resultados.filter((r) => r.idConsolidacion === id).map((r) => r.boleta))].sort();
+    },
     async resultadosPublicados({ boleta, periodo }) {
       const publicadas = t.consolidaciones.filter((c) => c.estado === 'PUBLICADA' && (!periodo || c.periodo === periodo));
       const ultimo = new Map();
