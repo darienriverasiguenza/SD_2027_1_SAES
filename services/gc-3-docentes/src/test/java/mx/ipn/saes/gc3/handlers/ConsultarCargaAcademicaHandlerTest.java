@@ -102,6 +102,7 @@ class ConsultarCargaAcademicaHandlerTest {
 
     @Test void variosGruposDeUnaMateriaSeAgrupan() throws Exception {
         Gc4Client gc4 = mock(Gc4Client.class);
+        when(gc4.para(org.mockito.ArgumentMatchers.any())).thenReturn(gc4);
         when(gc4.obtenerGrupo(601L)).thenReturn(Optional.of(new Gc4Client.GrupoDto(601L, "4CM1", "C200", "Redes", "2027-1",
                 List.of(new Gc4Client.HorarioDto("JUEVES", LocalTime.of(10, 0), LocalTime.of(11, 30), "3001")))));
         when(gc4.obtenerGrupo(602L)).thenReturn(Optional.of(new Gc4Client.GrupoDto(602L, "4CM2", "C200", "Redes", "2027-1", List.of())));
@@ -137,6 +138,7 @@ class ConsultarCargaAcademicaHandlerTest {
 
     @Test void errorDeGc4() throws Exception {
         Gc4Client gc4 = mock(Gc4Client.class);
+        when(gc4.para(org.mockito.ArgumentMatchers.any())).thenReturn(gc4);
         when(gc4.obtenerGrupo(anyLong())).thenThrow(new RuntimeException("GC-4 no responde"));
         respuesta(handler(true, new String[]{"C101"}, new long[]{501}, gc4)
                 .handleRequest(evento("consultar_carga_academica_ok"), null), 500, "ERROR_INTERNO");
