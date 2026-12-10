@@ -45,6 +45,7 @@ public class AsignarDocenteHandler implements RequestHandler<APIGatewayV2HTTPEve
 
     @Override
     public APIGatewayV2HTTPResponse handleRequest(APIGatewayV2HTTPEvent event, Context context) {
+        Gc4Client gc4 = this.gc4.para(event); // GC-4 real con el token de esta petición
         if (!RoleValidator.esAdministrador(event)) {
             return ApiResponse.error(403, "SIN_PERMISO", "Se requiere rol de Administrador");
         }
@@ -81,7 +82,12 @@ public class AsignarDocenteHandler implements RequestHandler<APIGatewayV2HTTPEve
             return ApiResponse.error(400, "DATOS_INVALIDOS", "Hay campos con errores", errores);
         }
 
-        Optional<GrupoDto> grupoOpt = gc4.obtenerGrupo(idGrupo);
+        Optional<GrupoDto> grupoOpt;
+        try {
+            grupoOpt = gc4.obtenerGrupo(idGrupo);
+        } catch (IllegalStateException e) {
+            return ApiResponse.error(503, "DEPENDENCIA_NO_DISPONIBLE", "No se pudo consultar el grupo en GC-4");
+        }
         if (grupoOpt == null || grupoOpt.isEmpty()) {
             return invalido("idGrupo", "El grupo no existe en GC-4");
         }

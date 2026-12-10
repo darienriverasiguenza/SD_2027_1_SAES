@@ -25,6 +25,7 @@ public class ActualizarAsignacionHandler implements RequestHandler<APIGatewayV2H
 
     @Override
     public APIGatewayV2HTTPResponse handleRequest(APIGatewayV2HTTPEvent event, Context context) {
+        Gc4Client gc4 = this.gc4.para(event); // GC-4 real con el token de esta petición
         if (!RoleValidator.esAdministrador(event)) {
             return ApiResponse.error(403, "SIN_PERMISO", "Se requiere rol de Administrador");
         }

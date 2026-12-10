@@ -64,6 +64,7 @@ public class ConsultarCargaAcademicaHandler implements RequestHandler<APIGateway
 
     @Override
     public APIGatewayV2HTTPResponse handleRequest(APIGatewayV2HTTPEvent event, Context context) {
+        Gc4Client gc4 = this.gc4.para(event); // GC-4 real con el token de esta petición
         // API Gateway autentica el JWT (401); aquí solo se verifica el rol (403).
         if (!RoleValidator.esAdministrador(event)) {
             return ApiResponse.error(403, "SIN_PERMISO", "Se requiere rol de Administrador");
