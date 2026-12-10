@@ -15,7 +15,7 @@ import pymysql
 import pymysql.cursors
 
 from .dependencias import ahora
-from .repositorio_memoria import PREFIJO, folio
+from .repositorio_memoria import PREFIJO, InscripcionDuplicada, folio
 
 _conexion = None
 # Certificado raíz de RDS empaquetado con la Lambda (src/certs, mismo archivo que usa GC-2).
@@ -82,6 +82,10 @@ class _Transaccion:
         else:
             self.con.rollback()
         self.cur.close()
+        # 1062 = llave duplicada en uq_insc_materia_activa (database/052): la materia ya está ACTIVA.
+        if isinstance(valor, pymysql.err.IntegrityError) and valor.args[0] == 1062 \
+                and "uq_insc_materia_activa" in str(valor):
+            raise InscripcionDuplicada() from valor
 
 
 INSCRIPCION_SQL = """
@@ -168,9 +172,10 @@ class RepositorioMySQL:
             id_mov = cur.lastrowid
             f = folio("M", mov["periodo"], id_mov)
             cur.execute("UPDATE movimiento SET folio=%s WHERE id_movimiento=%s", (f, id_mov))
+            # Primero las bajas: en un CAMBIO de la misma materia la anterior debe dejar de estar ACTIVA.
+            self._bajas(cur, bajas)
             if alta:
                 self._insertar_inscripcion(cur, alta, fecha, id_movimiento=id_mov)
-            self._bajas(cur, bajas)
             self._detalle(cur, id_mov, fecha, mov["accion"], r, detalle)
         return f
 

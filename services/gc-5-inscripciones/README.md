@@ -108,7 +108,7 @@ sam build Gc5RealizarInscripcionFunction     # o sin nombre para todas
 
 ## 4. Pasar a producción con los otros GC
 
-- **Base de datos:** el líder aplica `database/050_gc5_esquema.sql` (y `051_…` para citas de prueba) en `gc5`.
+- **Base de datos:** el líder aplica en `gc5`, en orden: `database/050_gc5_esquema.sql`, `051_…` (citas de prueba) y `052_gc5_inscripcion_unica.sql` (impide inscribir dos veces la misma materia).
 - **Dependencias reales:** cuando GC-2, GC-4, GC-7 y GC-10 estén desplegados (y resuelto el punto de
   *Llamadas entre GC* de abajo), en el template cambia `GC5_DEPENDENCIAS: simulado` → `http`. **No se agrega
   ninguna URL al template:** la URL de los otros GC se toma de la petición (`https://<requestContext.domainName>`),

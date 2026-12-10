@@ -7,10 +7,20 @@ import copy
 import itertools
 
 from .dependencias import ahora
+from .http import ErrorApi
 
 
 def folio(prefijo, periodo, numero):
     return f"{prefijo}-{periodo}-{numero:06d}"
+
+
+class InscripcionDuplicada(ErrorApi):
+    """La BD rechazó una segunda inscripción ACTIVA de la misma materia (uq_insc_materia_activa).
+    Pasa cuando dos peticiones llegan a la vez y las dos pasaron la validación de servicios.py."""
+
+    def __init__(self):
+        super().__init__(409, "VALIDACION_FALLIDA", "El alumno ya tiene esa materia inscrita en el periodo.",
+                         [{"campo": "grupos", "mensaje": "La materia ya está en la carga del alumno."}])
 
 
 PREFIJO = {"INSCRIPCION": "I", "REINSCRIPCION": "R"}
@@ -36,7 +46,18 @@ class RepositorioMemoria:
         return None
 
     # ------------------------------------------------ inscripciones / reinscripciones
+    def _verificar_unica(self, nuevas, ignorar=()):
+        """Igual que uq_insc_materia_activa de MySQL. Se revisa antes de escribir porque aquí no hay ROLLBACK."""
+        llave = lambda i: (i["boleta"], i["periodo"], i["claveMateria"])
+        ocupadas = {llave(i) for id_, i in self.inscripciones.items()
+                    if i["estado"] == "ACTIVA" and id_ not in ignorar}
+        for i in nuevas:
+            if llave(i) in ocupadas:
+                raise InscripcionDuplicada()
+            ocupadas.add(llave(i))
+
     def crear_carga(self, tipo, boleta, periodo, inscripciones, id_cita=None):
+        self._verificar_unica(inscripciones)
         numero = next(self._ids)
         f = folio(PREFIJO[tipo], periodo, numero)
         fecha = ahora()
@@ -85,9 +106,12 @@ class RepositorioMemoria:
         f = folio("M", mov["periodo"], numero)
         fecha = ahora()
         if alta:
-            self._insertar_inscripcion(alta, fecha, f)
+            self._verificar_unica([alta], ignorar=bajas)
+        # Primero las bajas: en un CAMBIO de la misma materia la anterior debe dejar de estar ACTIVA.
         for id_ in bajas:
             self.inscripciones[id_]["estado"] = "BAJA"
+        if alta:
+            self._insertar_inscripcion(alta, fecha, f)
         # El movimiento guarda la SOLICITUD (quién y cuándo); cada renglón de detalle, su acción.
         self.movimientos[f] = {
             **copy.deepcopy(mov), "idMovimiento": numero, "folio": f, "fechaHora": fecha,

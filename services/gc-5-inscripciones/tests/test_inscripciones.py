@@ -97,6 +97,17 @@ def test_alumno_no_puede_listar_por_grupo(entorno):
     assert s == 403
 
 
+def test_docente_solo_consulta_por_grupo(entorno):
+    llamar("realizar_inscripcion", evento("POST", cuerpo={"boleta": ANA, "periodo": "2027-1", "grupos": [1]}))
+    docente = {"usuario": "D000123", "grupos": "[Docente]"}
+    s, c = llamar("consultar_inscripciones", evento(query={"boleta": ANA}, **docente))
+    assert s == 403 and c["codigo"] == "SIN_PERMISO"
+    s, lista = llamar("consultar_inscripciones", evento(query={"idGrupo": "1"}, **docente))
+    assert s == 200 and [i["boleta"] for i in lista] == [ANA]
+    s, lista = llamar("consultar_inscripciones", evento(query={"boleta": ANA}, usuario="A1", grupos="[Docente Administrador]"))
+    assert s == 200 and len(lista) == 1  # si también es Administrador, sí puede
+
+
 def test_consultar_sin_filtros_es_400(entorno):
     s, _ = llamar("consultar_inscripciones", evento(query=None, grupos="[Administrador]"))
     assert s == 400
@@ -122,6 +133,45 @@ def test_sin_cupo_al_apartar_devuelve_los_ya_apartados(entorno):
     s, c = llamar("realizar_inscripcion", evento("POST", cuerpo={"boleta": ANA, "periodo": "2027-1", "grupos": [1, 2]}))
     assert s == 409 and c["codigo"] == "SIN_CUPO"
     assert deps.grupos[1]["disponibles"] == 30  # se devolvió el lugar del grupo 1
+
+
+def test_doble_clic_no_duplica_la_inscripcion_ni_pierde_cupo(entorno, monkeypatch):
+    """Carrera: las dos peticiones pasan la validación antes de que la otra escriba en la BD."""
+    _, deps = entorno
+    from gc5 import servicios
+    original = servicios.validar_seleccion
+
+    def ciega(*args, **kwargs):  # como si la otra petición todavía no hubiera escrito
+        resultado, grupos = original(*args, **kwargs)
+        return {**resultado, "valido": True, "errores": []}, grupos
+
+    monkeypatch.setattr(servicios, "validar_seleccion", ciega)
+    cuerpo = {"boleta": ANA, "periodo": "2027-1", "grupos": [1]}
+    s1, _ = llamar("realizar_inscripcion", evento("POST", cuerpo=cuerpo))
+    s2, c2 = llamar("realizar_inscripcion", evento("POST", cuerpo=cuerpo))
+    assert (s1, s2) == (201, 409) and c2["codigo"] == "VALIDACION_FALLIDA"
+    assert deps.grupos[1]["disponibles"] == 29  # el lugar del segundo intento se devolvió a GC-4
+    s, lista = llamar("consultar_inscripciones", evento(query={"boleta": ANA}))
+    assert [i["idGrupo"] for i in lista] == [1]
+
+
+def test_mysql_llave_duplicada_se_convierte_en_409():
+    import pymysql
+    import pytest
+    from gc5 import repositorio_mysql
+    from gc5.repositorio_memoria import InscripcionDuplicada
+
+    class Falso:
+        revertida = False
+        def rollback(self): self.revertida = True
+        def close(self): pass
+
+    t = repositorio_mysql._Transaccion()
+    t.con = t.cur = Falso()
+    error = pymysql.err.IntegrityError(1062, "Duplicate entry '2027630001-2027-1-C101' for key 'uq_insc_materia_activa'")
+    with pytest.raises(InscripcionDuplicada):
+        t.__exit__(type(error), error, None)
+    assert t.con.revertida
 
 
 def test_inscripcion_periodo_distinto_al_vigente(entorno):
