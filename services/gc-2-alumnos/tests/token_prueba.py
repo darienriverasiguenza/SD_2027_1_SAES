@@ -2,7 +2,7 @@
 
 Uso (desde services/gc-2-alumnos):
     py -3.12 tests/token_prueba.py Administrador
-    py -3.12 tests/token_prueba.py Alumno 2023350739
+    py -3.12 tests/token_prueba.py Alumno 2027350001
     py -3.12 tests/token_prueba.py Docente
 
 El token no está firmado: en tu computadora la Lambda solo lee el rol (cognito:groups) y el usuario.
