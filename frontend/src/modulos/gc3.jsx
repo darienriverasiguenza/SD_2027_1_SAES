@@ -1,5 +1,6 @@
 // GC-3 Gestión de docentes.
-import { Bloque, Horario, PERIODO } from '../comunes.jsx';
+import { useState } from 'react';
+import { Bloque, Horario, PERIODO, useCatalogo } from '../comunes.jsx';
 import { ADMIN, DOCENTE as ROL_DOCENTE } from './roles.js';
 
 const ESTATUS = ['ACTIVO', 'INACTIVO', 'LICENCIA'];
@@ -33,6 +34,31 @@ function VistaCarga(carga) {
   );
 }
 
+// Elegir el docente precarga sus datos actuales (vienen en la lista de docentes); solo se cambia lo necesario.
+const DATOS_DOCENTE = [{ nombre: 'nombre', requerido: true }, { nombre: 'apellidos', requerido: true },
+  { nombre: 'correo', requerido: true }, { nombre: 'estatus', tipo: 'select', opciones: ESTATUS, requerido: true }];
+function ActualizarDocente() {
+  const docentes = useCatalogo('docente');
+  const [elegido, setElegido] = useState(null);
+  return (
+    <details className="bloque accion">
+      <summary>Actualizar datos de un docente</summary>
+      <label className="selector"><span>Docente</span>
+        <select value={elegido?.idDocente ?? ''} disabled={!docentes?.length}
+          onChange={(e) => setElegido(docentes.find(([v]) => String(v) === e.target.value)?.[2] ?? null)}>
+          <option value="">{docentes ? 'Elige un docente…' : 'Cargando docentes…'}</option>
+          {(docentes || []).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+        </select>
+      </label>
+      {elegido && (
+        <Bloque key={elegido.idDocente} abierto titulo={`${elegido.nombre} ${elegido.apellidos}`} metodo="PUT" fijos={{ id: elegido.idDocente }}
+          ruta={(v) => `/docentes/${v.id}`} cuerpo={sinId} exito="Datos del docente actualizados."
+          campos={[...DATOS_DOCENTE.map((c) => ({ ...c, inicial: elegido[c.nombre] ?? '' }))]} />
+      )}
+    </details>
+  );
+}
+
 export default [
   {
     id: 'mi-carga', titulo: 'Mi carga académica', roles: [ROL_DOCENTE], descripcion: 'Tus materias, grupos y horario del periodo.',
@@ -56,9 +82,10 @@ export default [
           columnas={[['idDocente', 'Id'], ['nombre', 'Nombre', (d) => `${d.nombre} ${d.apellidos}`], ['correo'], ['estatus']]} />
         <Bloque titulo="Carga académica y horario" ruta={(v) => `/docentes/${v.id}/carga-academica`} query={({ periodo }) => ({ periodo })}
           campos={[{ ...DOCENTE, nombre: 'id' }, { nombre: 'periodo', inicial: PERIODO }]} boton="Ver carga" vista={VistaCarga} />
-        <Bloque titulo="Actualizar datos de un docente" metodo="PUT" ruta={(v) => `/docentes/${v.id}`} cuerpo={sinId}
-          campos={[{ ...DOCENTE, nombre: 'id' }, { nombre: 'nombre', requerido: true }, { nombre: 'apellidos', requerido: true },
-            { nombre: 'correo', requerido: true }, { nombre: 'estatus', tipo: 'select', opciones: ESTATUS, requerido: true }]} />
+        <Bloque titulo="Registrar docente" metodo="POST" ruta={() => '/docentes'} boton="Registrar"
+          exito="Docente registrado; recibirá por correo su número de empleado y su contraseña temporal."
+          campos={DATOS_DOCENTE.filter((c) => c.nombre !== 'estatus')} />
+        <ActualizarDocente />
       </>
     ),
   },
@@ -71,7 +98,7 @@ export default [
         <Bloque titulo="Asignar docente a un grupo" metodo="POST" ruta={() => '/asignaciones'} campos={ASIGNACION} boton="Asignar"
           exito="Docente asignado al grupo." />
         <Bloque titulo="Modificar una asignación" metodo="PUT" ruta={(v) => `/asignaciones/${v.id}`} cuerpo={sinId}
-          campos={[{ ...ID, etiqueta: 'Id de la asignación' }, ...ASIGNACION]} />
+          campos={[{ ...ID, etiqueta: 'Asignación', tipo: 'asignacion' }, ...ASIGNACION]} />
       </>
     ),
   },

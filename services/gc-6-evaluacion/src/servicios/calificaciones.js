@@ -4,6 +4,7 @@
 
 import { tieneRol } from '../lib/auth.js';
 import { conflicto, datosInvalidos, noEncontrado } from '../lib/errores.js';
+import { exigirGrupoDelDocente } from '../lib/docentes.js';
 
 const evaluacionNoEncontrada = () => noEncontrado('EVALUACION_NO_ENCONTRADA', 'La evaluación no existe.');
 
@@ -15,12 +16,13 @@ const aCalificacionAlumno = (c, nombreCompleto) => ({
   fechaRegistro: c.fechaRegistro,
 });
 
-export function crearCalificacionesService({ repo, gc5 }) {
+export function crearCalificacionesService({ repo, gc5, gc3 }) {
   return {
     // GET /evaluaciones/{idEvaluacion}/calificaciones → 200 List<CalificacionAlumno>
-    async consultarListaCaptura({ ruta, llamada }) {
+    async consultarListaCaptura({ ruta, llamada }, quien) {
       const evaluacion = await repo.obtenerEvaluacion(ruta.idEvaluacion);
       if (!evaluacion) throw evaluacionNoEncontrada();
+      await exigirGrupoDelDocente(gc3, quien, evaluacion.idGrupo, llamada);
       const inscritos = await gc5.inscritosDelGrupo(evaluacion.idGrupo, evaluacion.periodo, llamada);
       const porBoleta = new Map(
         (await repo.calificacionesDeEvaluacion(evaluacion.idEvaluacion)).map((c) => [c.boleta, c]),
@@ -42,6 +44,7 @@ export function crearCalificacionesService({ repo, gc5 }) {
     async asignarCalificacion({ ruta, cuerpo, llamada }, quien) {
       const evaluacion = await repo.obtenerEvaluacion(ruta.idEvaluacion);
       if (!evaluacion) throw evaluacionNoEncontrada();
+      await exigirGrupoDelDocente(gc3, quien, evaluacion.idGrupo, llamada);
       if (evaluacion.estadoActa === 'CERRADA') {
         throw conflicto('ACTA_CERRADA', 'El acta está cerrada: usa una solicitud de corrección.');
       }
@@ -64,8 +67,9 @@ export function crearCalificacionesService({ repo, gc5 }) {
     },
 
     // POST /solicitudes-correccion → 201 SolicitudCorreccion (PENDIENTE)
-    async solicitarCorreccion({ cuerpo }, quien) {
+    async solicitarCorreccion({ cuerpo, llamada }, quien) {
       const evaluacion = await repo.obtenerEvaluacion(cuerpo.idEvaluacion);
+      if (evaluacion) await exigirGrupoDelDocente(gc3, quien, evaluacion.idGrupo, llamada);
       const previa = evaluacion && (await repo.obtenerCalificacion(cuerpo.idEvaluacion, cuerpo.boleta));
       if (!previa) throw noEncontrado('CALIFICACION_NO_ENCONTRADA', 'No existe esa calificación.');
       if (evaluacion.estadoActa === 'ABIERTA') {

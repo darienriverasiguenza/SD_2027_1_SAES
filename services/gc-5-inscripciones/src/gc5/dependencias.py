@@ -121,6 +121,13 @@ class DependenciasHttp:
         _, datos = self._pedir("GET", "/horarios", {"grupoId": id_grupo, "periodo": periodo})
         return datos or []
 
+    def grupos_docente(self, usuario=None):
+        """Ids de los grupos asignados en GC-3 al docente del token (vacío si no está ligado a un docente)."""
+        status, carga = self._pedir("GET", "/docentes/yo/carga-academica")
+        if status != 200 or not carga:
+            return set()
+        return {g["idGrupo"] for m in carga.get("materias") or [] for g in m.get("grupos") or []}
+
     def ajustar_cupo(self, id_grupo, operacion):
         status, _ = self._pedir("PATCH", f"/grupos/{id_grupo}/cupo", cuerpo={"operacion": operacion, "cantidad": 1})
         if status == 404:
@@ -165,6 +172,7 @@ class DependenciasSimuladas:
             6: [s("JUEVES", "10:00", "11:30")],
         }
         self.historial = {"2027630002": {"C101"}}
+        self.asignaciones = {"D000123": {1, 2}}  # grupos de cada docente (GC-3)
         self.bloqueados = set()
         self.limite = LIMITE_CREDITOS_DEFAULT
         hoy = ahora()
@@ -173,6 +181,9 @@ class DependenciasSimuladas:
 
     def alumno(self, boleta):
         return self.alumnos.get(boleta)
+
+    def grupos_docente(self, usuario=None):
+        return set(self.asignaciones.get(usuario, set()))
 
     def periodo_vigente(self):
         return self.periodo
@@ -229,6 +240,9 @@ class DependenciasMixtas(DependenciasSimuladas):
 
     def sesiones(self, id_grupo, periodo):
         return self.http.sesiones(id_grupo, periodo)
+
+    def grupos_docente(self, usuario=None):
+        return self.http.grupos_docente()  # siempre real: es una regla de seguridad
 
     def ajustar_cupo(self, id_grupo, operacion):
         if self._lambda is None:

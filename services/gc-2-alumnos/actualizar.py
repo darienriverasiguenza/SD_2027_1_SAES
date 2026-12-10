@@ -46,7 +46,7 @@ def actualizar_alumno(boleta, cuerpo, usuario, repo, cognito, hoy=None):
                     and repo.curp_de_otro(datos["curp"], fila["id"]):
                 errores.append({"campo": "curp", "mensaje": "Esa CURP ya la tiene otro alumno."})
             if cambios["documentos"]:
-                ajenos = repo.documentos_de_otro([d["documento_id"] for d in cambios["documentos"]], fila["id"])
+                ajenos = repo.documentos_de_otro([d["documento_id"] for d in cambios["documentos"] if d["documento_id"]], fila["id"])
                 errores.extend({"campo": "expediente.documentos", "mensaje": f"El documento {d} es de otro alumno."}
                                for d in ajenos)
             if errores:

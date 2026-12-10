@@ -1,0 +1,26 @@
+{
+  "version": "2.0",
+  "routeKey": "POST /api/v1/docentes",
+  "rawPath": "/api/v1/docentes",
+  "headers": {
+    "content-type": "application/json"
+  },
+  "pathParameters": null,
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/api/v1/docentes"
+    },
+    "authorizer": {
+      "jwt": {
+        "claims": {
+          "cognito:groups": "[Docente]",
+          "token_use": "access",
+          "sub": "prueba-local"
+        }
+      }
+    }
+  },
+  "body": "{\"nombre\": \"Laura\", \"apellidos\": \"Gómez Ríos\", \"correo\": \"lgomez@ipn.mx\"}",
+  "isBase64Encoded": false
+}

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buscarOperacion, erroresDeRespuesta } from '../src/lib/contrato.js';
 import { calcularResultados } from '../src/servicios/resultados.js';
-import { crearRepositorioMemoria, crearGC5Falso, crearLambdas, evento, leer } from './apoyo.js';
+import { crearRepositorioMemoria, crearGC3Falso, crearGC5Falso, crearLambdas, evento, leer } from './apoyo.js';
 
 const respuestasRevisadas = new Set();
 process.on('exit', () => console.log(`# respuestas validadas contra el contrato: ${respuestasRevisadas.size} combinaciones operación·código`));
@@ -163,4 +163,26 @@ test('calcularResultados normaliza por la suma de ponderaciones del grupo', () =
     { idEvaluacion: 2, boleta: 'a', calificacion: 7 },
   ]);
   assert.deepEqual(r, [{ boleta: 'a', claveMateria: 'C1', idGrupo: 1, promedio: 6.5, resultado: 'APROBADA' }]);
+});
+
+test('un docente solo trabaja con los grupos que GC-3 le asignó', async () => {
+  const lambda = crearLambdas({
+    repo: crearRepositorioMemoria(), gc5: crearGC5Falso(INSCRITOS), gc3: crearGC3Falso({ D0001: [10] }),
+  });
+  const api = async (routeKey, opciones) => leer(await lambda(evento(routeKey, opciones)));
+  const nueva = (idGrupo) => ({ idGrupo, claveMateria: 'C101', periodo: '2027-1', nombre: 'Parcial', ponderacion: 50 });
+
+  assert.equal((await api('POST /api/v1/evaluaciones', { ...DOCENTE, cuerpo: nueva(10) })).status, 201);
+  const ajena = await api('POST /api/v1/evaluaciones', { ...DOCENTE, cuerpo: nueva(20) });
+  assert.equal(ajena.status, 403);
+  assert.equal(ajena.cuerpo.codigo, 'SIN_PERMISO');
+  assert.equal((await api('GET /api/v1/evaluaciones', { ...DOCENTE, query: { idGrupo: '20' } })).status, 403);
+
+  // El administrador sí registra en cualquier grupo; el docente no puede ver ni capturar esa evaluación.
+  const deAdmin = await api('POST /api/v1/evaluaciones', { ...ADMIN, cuerpo: nueva(20) });
+  assert.equal(deAdmin.status, 201);
+  const id = String(deAdmin.cuerpo.idEvaluacion);
+  assert.equal((await api('GET /api/v1/evaluaciones/{idEvaluacion}/calificaciones', { ...DOCENTE, ruta: { idEvaluacion: id } })).status, 403);
+  assert.equal((await api(PUT_CALIF, { ...DOCENTE, ruta: { idEvaluacion: id, boleta: '2027630001' }, cuerpo: { calificacion: 8 } })).status, 403);
+  assert.equal((await api('PATCH /api/v1/evaluaciones/{idEvaluacion}/acta', { ...DOCENTE, ruta: { idEvaluacion: id }, cuerpo: { estado: 'CERRADA' } })).status, 403);
 });

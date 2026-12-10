@@ -73,7 +73,8 @@ class RepoFalso:
     def reemplazar_documentos(self, alumno_id, documentos):
         self.documentos_por_id = {i: v for i, v in self.documentos_por_id.items() if v[0] != alumno_id}
         for d in documentos:
-            self.documentos_por_id[d["documento_id"]] = (alumno_id, d["tipo_documento"])
+            nuevo = d["documento_id"] or max(self.documentos_por_id, default=0) + 1  # AUTO_INCREMENT
+            self.documentos_por_id[nuevo] = (alumno_id, d["tipo_documento"])
 
     def existe_curp(self, curp):
         return any(a["curp"] == curp for a in self.alumnos.values())
@@ -548,6 +549,12 @@ class TestActualizar(BaseGc2):
         # la lista nueva reemplaza la anterior
         self.put(self.ana, {"expediente": {"documentos": [{"documentoId": 12, "tipoDocumento": "CURP"}]}})
         self.assertEqual(list(self.repo.documentos_por_id), [12])
+
+    def test_admin_registra_documentos_nuevos_sin_id(self):
+        docs = {"documentos": [{"documentoId": 10, "tipoDocumento": "CURP"}, {"tipoDocumento": "FOTOGRAFIA"}]}
+        self.assertEqual(self.put(self.ana, {"expediente": docs})[0], 200)
+        self.assertEqual(self.repo.documentos_por_id, {10: (self.repo.documentos_por_id[10][0], "CURP"),
+                                                       11: (self.repo.documentos_por_id[10][0], "FOTOGRAFIA")})
 
     def test_documento_de_otro_alumno(self):
         self.put(self.luis, {"expediente": {"documentos": [{"documentoId": 10, "tipoDocumento": "CURP"}]}})

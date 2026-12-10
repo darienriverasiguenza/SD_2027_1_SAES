@@ -360,6 +360,34 @@ Resources:
             Path: "/api/v1/docentes/{id}"
             Method: PUT
 
+  Gc3RegistrarDocenteFunction: # POST /api/v1/docentes: alta del docente en gc3 + su usuario de Cognito (grupo Docente)
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GC-3 Registrar docente
+      Runtime: java21
+      MemorySize: 1024 # Java con 128 MB no alcanza a iniciar el SDK de AWS en 10 s
+      Timeout: 30
+      CodeUri: ../services/gc-3-docentes/
+      Handler: mx.ipn.saes.gc3.handlers.RegistrarDocenteHandler::handleRequest
+      Environment:
+        Variables:
+          DB_NAME: gc3
+          USER_POOL_ID: !Ref SaesUserPool
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: saes/db/*
+        - Statement:
+            - Effect: Allow
+              Action: [cognito-idp:AdminCreateUser, cognito-idp:AdminAddUserToGroup, cognito-idp:AdminDeleteUser]
+              Resource: !GetAtt SaesUserPool.Arn
+      Events:
+        RegistrarDocente:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: /api/v1/docentes
+            Method: POST
+
   Gc3RecibirCambiosOfertaFunction: # consumidor de la cola SQS Gc4CambiosQueue (eventos de GC-4)
     Type: AWS::Serverless::Function
     Properties:

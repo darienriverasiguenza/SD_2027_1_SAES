@@ -421,7 +421,9 @@
               }
             }
           }
-        }
+        },
+        "x-estado": "pendiente",
+        "description": "Pendiente: aún no está desplegada en `infrastructure/template.yaml`; los permisos son fijos en `services/gc-1-identidad/src/permisos.mjs`."
       }
     }
   },

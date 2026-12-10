@@ -64,7 +64,7 @@ export function textoCelda(clave, valor) {
 }
 
 // Tipos de campo que viajan como número (los catálogos que guardan un id numérico).
-const NUMERICOS = ['number', 'grupo', 'docente', 'inscrito', 'evaluacion', 'solicitud'];
+const NUMERICOS = ['number', 'grupo', 'docente', 'inscrito', 'evaluacion', 'solicitud', 'asignacion'];
 
 // Valores del formulario (texto) -> tipos del contrato; los vacíos no se mandan.
 export function convertir(campos, valores) {

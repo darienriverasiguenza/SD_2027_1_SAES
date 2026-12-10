@@ -108,6 +108,14 @@ def test_docente_solo_consulta_por_grupo(entorno):
     assert s == 200 and len(lista) == 1  # si también es Administrador, sí puede
 
 
+def test_docente_no_consulta_grupo_ajeno(entorno):
+    docente = {"usuario": "D000123", "grupos": "[Docente]"}  # tiene asignados los grupos 1 y 2
+    s, c = llamar("consultar_inscripciones", evento(query={"idGrupo": "3"}, **docente))
+    assert s == 403 and c["codigo"] == "SIN_PERMISO"
+    s, c = llamar("consultar_inscripciones", evento(query={"idGrupo": "1"}, usuario="D999", grupos="[Docente]"))
+    assert s == 403  # docente sin asignaciones
+
+
 def test_consultar_sin_filtros_es_400(entorno):
     s, _ = llamar("consultar_inscripciones", evento(query=None, grupos="[Administrador]"))
     assert s == 400

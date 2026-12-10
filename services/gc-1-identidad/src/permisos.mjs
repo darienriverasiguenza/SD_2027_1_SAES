@@ -13,7 +13,7 @@ export const ROLES_PERMISOS = {
   Docente: {
     descripcion: 'Profesor',
     rutaInicio: '/docente',
-    permisos: ['perfil:escribir', 'oferta:leer', 'grupos:leer', 'calificaciones:escribir'],
+    permisos: ['oferta:leer', 'grupos:leer', 'calificaciones:escribir'],
   },
   Administrador: {
     descripcion: 'Personal de gestión escolar',

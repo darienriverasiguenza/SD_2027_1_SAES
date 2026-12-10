@@ -1,5 +1,7 @@
 // GC-4 Oferta académica.
-import { Bloque, PERIODO } from '../comunes.jsx';
+import { useEffect, useState } from 'react';
+import { api } from '../api.js';
+import { Bloque, Cargando, Errores, PERIODO, useCatalogo } from '../comunes.jsx';
 import { leerSesiones } from '../logica.js';
 import { ADMIN, TODOS } from './roles.js';
 
@@ -42,6 +44,40 @@ function VistaOferta(oferta) {
   );
 }
 
+// El PUT reemplaza todas las sesiones: primero se muestran las actuales (GET /horarios) ya escritas para editarlas.
+const SESIONES = { nombre: 'sesiones', etiqueta: 'Sesiones (una por línea)', tipo: 'textarea', requerido: true,
+  ayuda: 'LUNES 07:00 08:30 A-101\nMIERCOLES 07:00 08:30 A-101' };
+function AsignarHorario() {
+  const grupos = useCatalogo('grupo');
+  const [idGrupo, setIdGrupo] = useState('');
+  const [actuales, setActuales] = useState(null);
+  const [errores, setErrores] = useState([]);
+  useEffect(() => {
+    setActuales(null); setErrores([]);
+    if (!idGrupo) return;
+    api('GET', '/horarios', { query: { grupoId: idGrupo } })
+      .then((l) => setActuales(l.map((s) => `${s.dia} ${s.horaInicio} ${s.horaFin} ${s.aula}`).join('\n')), (e) => setErrores(e.lineas));
+  }, [idGrupo]);
+  return (
+    <details className="bloque accion">
+      <summary>Asignar horario a un grupo</summary>
+      <label className="selector"><span>Grupo</span>
+        <select value={idGrupo} onChange={(e) => setIdGrupo(e.target.value)} disabled={!grupos?.length}>
+          <option value="">{grupos ? 'Elige un grupo…' : 'Cargando grupos…'}</option>
+          {(grupos || []).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+        </select>
+      </label>
+      <Errores lineas={errores} />
+      {idGrupo && actuales === null && !errores.length && <Cargando texto="Cargando el horario actual…" />}
+      {actuales !== null && (
+        <Bloque key={`${idGrupo}|${actuales}`} abierto titulo={actuales ? 'Horario actual (edítalo y guarda)' : 'El grupo aún no tiene horario'}
+          metodo="PUT" fijos={{ id: Number(idGrupo) }} ruta={(v) => `/grupos/${v.id}/horario`}
+          cuerpo={(v) => ({ sesiones: leerSesiones(v.sesiones) })} exito="Horario guardado." campos={[{ ...SESIONES, inicial: actuales }]} />
+      )}
+    </details>
+  );
+}
+
 export default [
   {
     id: 'oferta', titulo: 'Oferta académica', roles: TODOS, descripcion: 'Materias, grupos, horarios y lugares disponibles.',
@@ -77,10 +113,7 @@ export default [
             { nombre: 'periodo', inicial: PERIODO, requerido: true }, { nombre: 'cupoTotal', etiqueta: 'Cupo total', tipo: 'number', requerido: true }]} />
         <Bloque titulo="Cambiar cupo total" metodo="PUT" ruta={(v) => `/grupos/${v.id}/cupo`} cuerpo={({ cupoTotal }) => ({ cupoTotal })}
           campos={[GRUPO, { nombre: 'cupoTotal', etiqueta: 'Cupo total', tipo: 'number', requerido: true }]} exito="Cupo actualizado." />
-        <Bloque titulo="Asignar horario a un grupo" metodo="PUT" ruta={(v) => `/grupos/${v.id}/horario`}
-          cuerpo={(v) => ({ sesiones: leerSesiones(v.sesiones) })} exito="Horario guardado."
-          campos={[GRUPO, { nombre: 'sesiones', etiqueta: 'Sesiones (una por línea)', tipo: 'textarea', requerido: true,
-            ayuda: 'LUNES 07:00 08:30 A-101\nMIERCOLES 07:00 08:30 A-101' }]} />
+        <AsignarHorario />
       </>
     ),
   },

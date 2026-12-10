@@ -67,6 +67,10 @@ const CATALOGOS = {
   },
   docente: { ruta: '/docentes', opcion: (d) => [d.idDocente, `${d.nombre} ${d.apellidos} · ${d.estatus}`, d] },
   materia: { ruta: '/materias', opcion: (m) => [m.clave, `${m.clave} · ${m.nombre}`, m] },
+  asignacion: {
+    ruta: '/asignaciones',
+    opcion: (a) => [a.idAsignacion, `Asignación ${a.idAsignacion} · docente ${a.idDocente} · grupo ${a.idGrupo} · ${a.claveMateria}`, a],
+  },
   inscrito: {
     ruta: '/inscripciones', depende: 'boleta', query: (c) => ({ boleta: c.boleta, periodo: PERIODO }), filtro: (i) => i.estado === 'ACTIVA',
     opcion: (i) => [i.idGrupo, `${i.claveGrupo} · ${i.claveMateria} ${i.nombreMateria}`, i],

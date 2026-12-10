@@ -351,6 +351,56 @@
           }
         }
       }
+    },
+    "/alumnos/{boleta}/avisos": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Boleta"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Alumnos"
+        ],
+        "operationId": "consultarAvisos",
+        "summary": "Avisos del alumno (inscripciones, movimientos y calificaciones)",
+        "description": "Avisos que GC-5 y GC-6 publican y llegan a GC-2 por la cola SQS Gc2AvisosQueue. El alumno solo ve los suyos (404 con otra boleta).",
+        "x-roles": [
+          "Administrador",
+          "Alumno"
+        ],
+        "responses": {
+          "200": {
+            "description": "Avisos, del más reciente al más antiguo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Aviso"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -641,7 +691,7 @@
                   "documentos": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/Documento"
+                      "$ref": "#/components/schemas/DocumentoEdicion"
                     }
                   }
                 }
@@ -763,6 +813,48 @@
                 }
               }
             }
+          }
+        }
+      },
+      "DocumentoEdicion": {
+        "type": "object",
+        "required": [
+          "tipoDocumento"
+        ],
+        "properties": {
+          "documentoId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Id de un documento ya registrado; se omite para un documento nuevo."
+          },
+          "tipoDocumento": {
+            "type": "string",
+            "enum": [
+              "ACTA_NACIMIENTO",
+              "CURP",
+              "CERTIFICADO_BACHILLERATO",
+              "COMPROBANTE_DOMICILIO",
+              "FOTOGRAFIA"
+            ]
+          }
+        }
+      },
+      "Aviso": {
+        "type": "object",
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "origen": {
+            "type": "string",
+            "example": "GC-5"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "mensaje": {
+            "type": "string"
           }
         }
       }

@@ -146,10 +146,12 @@ def _documentos(expediente, errores):
     for i, doc in enumerate(expediente["documentos"]):
         campo = f"expediente.documentos[{i}]"
         if not isinstance(doc, dict):
-            errores.append({"campo": campo, "mensaje": "Debe ser {documentoId, tipoDocumento}."})
+            errores.append({"campo": campo, "mensaje": "Debe ser {documentoId?, tipoDocumento}."})
             continue
         doc_id, tipo = doc.get("documentoId"), doc.get("tipoDocumento")
-        if not isinstance(doc_id, int) or isinstance(doc_id, bool) or doc_id <= 0:
+        if doc_id is None:
+            pass  # documento nuevo: la base le asigna su id
+        elif not isinstance(doc_id, int) or isinstance(doc_id, bool) or doc_id <= 0:
             errores.append({"campo": f"{campo}.documentoId", "mensaje": "Debe ser un entero positivo."})
         elif doc_id in ids:
             errores.append({"campo": f"{campo}.documentoId", "mensaje": "Está repetido."})
@@ -158,7 +160,8 @@ def _documentos(expediente, errores):
                             "mensaje": "Debe ser uno de: " + ", ".join(TIPOS_DOCUMENTO) + "."})
         elif tipo in tipos:
             errores.append({"campo": f"{campo}.tipoDocumento", "mensaje": "Ese tipo ya viene en la lista."})
-        ids.add(doc_id)
+        if doc_id is not None:
+            ids.add(doc_id)
         tipos.add(tipo)
         documentos.append({"documento_id": doc_id, "tipo_documento": tipo})
     return documentos

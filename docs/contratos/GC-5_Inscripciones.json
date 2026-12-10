@@ -544,7 +544,8 @@
         "operationId": "consultarMovimientos",
         "summary": "Bitácora de movimientos",
         "x-roles": [
-          "Administrador"
+          "Administrador",
+          "Alumno"
         ],
         "parameters": [
           {
@@ -592,7 +593,8 @@
           "403": {
             "$ref": "#/components/responses/SinPermiso"
           }
-        }
+        },
+        "description": "Administrador: toda la bitácora con los filtros. Alumno: solo sus propios movimientos (se ignora otra `boleta`)."
       }
     },
     "/movimientos-academicos/{id}": {

@@ -17,6 +17,7 @@ export const SERVICIOS = {
 // Las tres Lambdas con las mismas dependencias en memoria. Cada evento va a la Lambda de su
 // tag, como lo hace API Gateway con las rutas del template.
 export function crearLambdas(deps) {
+  deps = { gc3: crearGC3Falso(null), ...deps };
   const lambdas = Object.fromEntries(
     Object.entries(SERVICIOS).map(([tag, crear]) => {
       const servicio = crear(deps);
@@ -142,6 +143,15 @@ export function crearGC5Falso(inscritos) {
   return {
     async inscritosDelGrupo(idGrupo, periodo) {
       return inscritos.filter((i) => i.idGrupo === idGrupo && i.periodo === periodo);
+    },
+  };
+}
+
+// Cliente GC-3 falso: asignaciones = {usuario: [idGrupo...]}; null = todo docente tiene todos los grupos.
+export function crearGC3Falso(asignaciones) {
+  return {
+    async gruposDelDocente(usuario) {
+      return asignaciones ? new Set(asignaciones[usuario] ?? []) : { has: () => true };
     },
   };
 }

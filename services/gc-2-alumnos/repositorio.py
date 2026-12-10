@@ -190,7 +190,9 @@ class RepositorioAlumnos:
             return [f["id"] for f in cur.fetchall()]
 
     def reemplazar_documentos(self, alumno_id, documentos):
-        """La lista enviada pasa a ser la lista completa de documentos del alumno."""
+        """La lista enviada pasa a ser la lista completa de documentos del alumno.
+
+        Un documento sin documento_id es nuevo: se inserta con id NULL y la base le da el siguiente."""
         with self.conexion.cursor() as cur:
             cur.execute("DELETE FROM documento WHERE alumno_id = %s", (alumno_id,))
             for d in documentos:

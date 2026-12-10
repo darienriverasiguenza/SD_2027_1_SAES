@@ -543,6 +543,8 @@
             }
           }
         },
+        "x-estado": "pendiente",
+        "description": "Pendiente: aún no está desplegada en `infrastructure/template.yaml`; los permisos son fijos en `services/gc-1-identidad/src/permisos.mjs`.",
         "x-gc": "GC-1"
       }
     },
@@ -877,6 +879,57 @@
         "x-gc": "GC-2"
       }
     },
+    "/alumnos/{boleta}/avisos": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/Boleta"
+        }
+      ],
+      "get": {
+        "tags": [
+          "GC-2 · Alumnos"
+        ],
+        "operationId": "consultarAvisos",
+        "summary": "Avisos del alumno (inscripciones, movimientos y calificaciones)",
+        "description": "Avisos que GC-5 y GC-6 publican y llegan a GC-2 por la cola SQS Gc2AvisosQueue. El alumno solo ve los suyos (404 con otra boleta).",
+        "x-roles": [
+          "Administrador",
+          "Alumno"
+        ],
+        "responses": {
+          "200": {
+            "description": "Avisos, del más reciente al más antiguo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Aviso"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "404": {
+            "description": "`ALUMNO_NO_ENCONTRADO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-gc": "GC-2"
+      }
+    },
     "/docentes": {
       "get": {
         "tags": [
@@ -911,11 +964,87 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
           "401": {
             "$ref": "#/components/responses/NoAutenticado"
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO. Error interno del servidor."
+          }
+        },
+        "x-gc": "GC-3"
+      },
+      "post": {
+        "tags": [
+          "GC-3 · Docentes"
+        ],
+        "operationId": "registrarDocente",
+        "summary": "Registrar docente y crear su cuenta",
+        "description": "Registra al docente con estatus `ACTIVO`, genera su número de empleado (10 dígitos) y crea su usuario de Cognito en el grupo `Docente`. Cognito le envía por correo su usuario y una contraseña temporal. Equivalente a `POST /alumnos` de GC-2.",
+        "x-roles": [
+          "Administrador"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocenteNuevo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Docente registrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocenteRegistrado"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "409": {
+            "description": "`USUARIO_YA_EXISTE`: ya hay una cuenta de Cognito con el número generado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "ERROR_INTERNO. Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "x-gc": "GC-3"
@@ -975,6 +1104,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO. Error interno del servidor."
           }
         },
         "x-gc": "GC-3"
@@ -983,7 +1122,14 @@
     "/docentes/{id}/carga-academica": {
       "parameters": [
         {
-          "$ref": "#/components/parameters/IdDocente"
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "Id del docente, o `yo` para el docente que hace la petición.",
+          "schema": {
+            "type": "string",
+            "pattern": "^([1-9][0-9]*|yo)$"
+          }
         }
       ],
       "get": {
@@ -993,7 +1139,8 @@
         "operationId": "consultarCargaAcademica",
         "summary": "Materias, grupos y horarios asignados al docente",
         "x-roles": [
-          "Administrador"
+          "Administrador",
+          "Docente"
         ],
         "parameters": [
           {
@@ -1029,8 +1176,19 @@
                 }
               }
             }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO. Error interno del servidor."
           }
         },
+        "description": "Administrador: cualquier docente. Docente: solo con `id = yo` (su propia carga, ligada por su número de empleado); `404 DOCENTE_NO_VINCULADO` si su usuario no está ligado a un docente.",
         "x-gc": "GC-3"
       }
     },
@@ -1084,6 +1242,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO. Error interno del servidor."
           }
         },
         "x-gc": "GC-3"
@@ -1139,11 +1307,24 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
           "401": {
             "$ref": "#/components/responses/NoAutenticado"
           },
           "403": {
             "$ref": "#/components/responses/SinPermiso"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO. Error interno del servidor."
           }
         },
         "x-gc": "GC-3"
@@ -1181,6 +1362,9 @@
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/DatosInvalidos"
+          },
           "401": {
             "$ref": "#/components/responses/NoAutenticado"
           },
@@ -1196,6 +1380,16 @@
                 }
               }
             }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO. Error interno del servidor."
           }
         },
         "x-gc": "GC-3"
@@ -1251,6 +1445,61 @@
           },
           "409": {
             "description": "`ASIGNACION_DUPLICADA` o `TRASLAPE_HORARIO`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "ERROR_INTERNO. Error interno del servidor."
+          }
+        },
+        "x-gc": "GC-3"
+      }
+    },
+    "/docentes/yo/avisos": {
+      "get": {
+        "tags": [
+          "GC-3 · Docentes"
+        ],
+        "operationId": "consultarAvisosDocente",
+        "summary": "Avisos del docente (cambios de horario o cupo de sus grupos)",
+        "description": "Avisos que llegan de GC-4 por la cola SQS Gc4CambiosQueue para los grupos asignados al docente.",
+        "x-roles": [
+          "Docente"
+        ],
+        "responses": {
+          "200": {
+            "description": "Avisos, del más reciente al más antiguo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AvisoDocente"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/NoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/SinPermiso"
+          },
+          "500": {
+            "description": "ERROR_INTERNO. Error interno del servidor.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2465,7 +2714,8 @@
         "operationId": "consultarMovimientos",
         "summary": "Bitácora de movimientos",
         "x-roles": [
-          "Administrador"
+          "Administrador",
+          "Alumno"
         ],
         "parameters": [
           {
@@ -2514,6 +2764,7 @@
             "$ref": "#/components/responses/SinPermiso"
           }
         },
+        "description": "Administrador: toda la bitácora con los filtros. Alumno: solo sus propios movimientos (se ignora otra `boleta`).",
         "x-gc": "GC-5"
       }
     },
@@ -3468,7 +3719,7 @@
                   "documentos": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/Documento"
+                      "$ref": "#/components/schemas/DocumentoEdicion"
                     }
                   }
                 }
@@ -3583,6 +3834,44 @@
             "type": "integer",
             "format": "int64",
             "description": "Id del grupo (GC-4)"
+          }
+        }
+      },
+      "Aviso": {
+        "type": "object",
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "origen": {
+            "type": "string",
+            "example": "GC-5"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "mensaje": {
+            "type": "string"
+          }
+        }
+      },
+      "AvisoDocente": {
+        "type": "object",
+        "properties": {
+          "idGrupo": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "mensaje": {
+            "type": "string"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -4038,6 +4327,50 @@
           }
         }
       },
+      "DocenteNuevo": {
+        "type": "object",
+        "required": [
+          "nombre",
+          "apellidos",
+          "correo"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "apellidos": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "correo": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 150
+          }
+        }
+      },
+      "DocenteRegistrado": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Docente"
+          },
+          {
+            "type": "object",
+            "required": [
+              "numeroEmpleado"
+            ],
+            "properties": {
+              "numeroEmpleado": {
+                "type": "string",
+                "pattern": "^\\d{10}$",
+                "description": "Usuario de Cognito del docente; consecutivo desde 1000000001."
+              }
+            }
+          }
+        ]
+      },
       "Documento": {
         "type": "object",
         "required": [
@@ -4048,6 +4381,29 @@
           "documentoId": {
             "type": "integer",
             "format": "int64"
+          },
+          "tipoDocumento": {
+            "type": "string",
+            "enum": [
+              "ACTA_NACIMIENTO",
+              "CURP",
+              "CERTIFICADO_BACHILLERATO",
+              "COMPROBANTE_DOMICILIO",
+              "FOTOGRAFIA"
+            ]
+          }
+        }
+      },
+      "DocumentoEdicion": {
+        "type": "object",
+        "required": [
+          "tipoDocumento"
+        ],
+        "properties": {
+          "documentoId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Id de un documento ya registrado; se omite para un documento nuevo."
           },
           "tipoDocumento": {
             "type": "string",

@@ -1,10 +1,50 @@
 // GC-5 Inscripciones.
+import { useState } from 'react';
 import { Bloque, PERIODO } from '../comunes.jsx';
 import Inscripcion from './Inscripcion.jsx';
 import MisInscripciones from './MisInscripciones.jsx';
 import { ADMIN, ALUMNO, BOLETA, DOCENTE, fijosAlumno } from './roles.js';
 
 const TIPOS = ['ALTA', 'CAMBIO', 'BAJA'];
+
+// Cada movimiento pide solo sus campos y arma datos como lo espera GC-5 (POST /movimientos-academicos):
+// ALTA: idGrupo · CAMBIO: idGrupo (nuevo) + idGrupoAnterior · BAJA: tipoBaja + motivo (+ idGrupo si es PARCIAL).
+const INSCRITO = (etiquetaCampo) => ({ nombre: 'idGrupoInscrito', etiqueta: etiquetaCampo, tipo: 'inscrito', requerido: true });
+const MOTIVO = { nombre: 'motivo', requerido: true };
+const MOVIMIENTOS = {
+  ALTA: { texto: 'Alta de una materia', campos: [{ nombre: 'idGrupo', etiqueta: 'Grupo', tipo: 'grupo', requerido: true }],
+    cuerpo: (v) => ({ tipo: 'ALTA', datos: { idGrupo: v.idGrupo } }) },
+  CAMBIO: { texto: 'Cambio de grupo', campos: [INSCRITO('Grupo actual'), { nombre: 'idGrupo', etiqueta: 'Grupo nuevo', tipo: 'grupo', requerido: true }],
+    cuerpo: (v) => ({ tipo: 'CAMBIO', datos: { idGrupoAnterior: v.idGrupoInscrito, idGrupo: v.idGrupo } }) },
+  BAJA_PARCIAL: { texto: 'Baja parcial (una materia)', campos: [INSCRITO('Grupo a dar de baja'), MOTIVO],
+    cuerpo: (v) => ({ tipo: 'BAJA', datos: { tipoBaja: 'PARCIAL', idGrupo: v.idGrupoInscrito, motivo: v.motivo } }) },
+  BAJA_TEMPORAL: { texto: 'Baja temporal (todas las materias)', campos: [MOTIVO],
+    cuerpo: (v) => ({ tipo: 'BAJA', datos: { tipoBaja: 'TEMPORAL', motivo: v.motivo } }) },
+  BAJA_DEFINITIVA: { texto: 'Baja definitiva', campos: [MOTIVO],
+    cuerpo: (v) => ({ tipo: 'BAJA', datos: { tipoBaja: 'DEFINITIVA', motivo: v.motivo } }) },
+};
+
+function SolicitarMovimiento({ usuario, esAdmin }) {
+  const [tipo, setTipo] = useState('');
+  const m = MOVIMIENTOS[tipo];
+  return (
+    <section className="bloque">
+      <h2>Solicitar alta, cambio o baja</h2>
+      <label className="selector"><span>Movimiento</span>
+        <select value={tipo} onChange={(e) => setTipo(e.target.value)}>
+          <option value="">Elige el movimiento…</option>
+          {Object.entries(MOVIMIENTOS).map(([k, x]) => <option key={k} value={k}>{x.texto}</option>)}
+        </select>
+      </label>
+      {m && (
+        <Bloque key={tipo} abierto titulo={m.texto} metodo="POST" ruta={() => '/movimientos-academicos'} boton="Solicitar"
+          exito={tipo.startsWith('BAJA') ? 'Baja solicitada; queda pendiente de autorización.' : 'Movimiento aplicado.'}
+          fijos={fijosAlumno(usuario, esAdmin)} campos={[BOLETA, ...m.campos]}
+          cuerpo={(v) => ({ boleta: v.boleta, ...m.cuerpo(v) })} />
+      )}
+    </section>
+  );
+}
 
 export default [
   { id: 'inscripcion', titulo: 'Inscripción', roles: [ALUMNO, ADMIN], descripcion: 'Elige tus grupos, revisa tu horario y confirma.', Pantalla: (p) => <Inscripcion {...p} tipo="INSCRIPCION" /> },
@@ -14,14 +54,7 @@ export default [
     id: 'movimientos', titulo: 'Altas, cambios y bajas', roles: [ALUMNO, ADMIN], descripcion: 'Las bajas requieren autorización de la administración.',
     Pantalla: ({ usuario, esAdmin }) => (
       <>
-        <Bloque titulo="Solicitar alta, cambio o baja" metodo="POST" ruta={() => '/movimientos-academicos'} boton="Solicitar"
-          fijos={fijosAlumno(usuario, esAdmin)}
-          campos={[BOLETA, { nombre: 'tipo', tipo: 'select', opciones: TIPOS, requerido: true },
-            { nombre: 'idGrupo', etiqueta: 'Grupo nuevo (alta o cambio)', tipo: 'grupo' },
-            { nombre: 'idGrupoAnterior', etiqueta: 'Grupo actual (cambio o baja)', tipo: 'inscrito' },
-            { nombre: 'tipoBaja', etiqueta: 'Tipo de baja', tipo: 'select', opciones: ['PARCIAL', 'TEMPORAL', 'DEFINITIVA'] },
-            { nombre: 'motivo' }]}
-          cuerpo={({ boleta, tipo, ...datos }) => ({ boleta, tipo, datos })} />
+        <SolicitarMovimiento usuario={usuario} esAdmin={esAdmin} />
         <Bloque titulo="Consultar un movimiento" ruta={(v) => `/movimientos-academicos/${v.id}`} query={() => null}
           campos={[{ nombre: 'id', etiqueta: 'Movimiento', tipo: 'movimiento', requerido: true }]} />
       </>
