@@ -1,5 +1,7 @@
 // GC-2 Gestión de alumnos.
-import { Bloque } from '../comunes.jsx';
+import { useEffect, useState } from 'react';
+import { api } from '../api.js';
+import { Bloque, Cargando, Detalle, Errores, useAccion, useAlCambiar } from '../comunes.jsx';
 import { ADMIN, ALUMNO, BOLETA } from './roles.js';
 
 const SITUACIONES = ['REGULAR', 'IRREGULAR', 'BAJA_TEMPORAL', 'BAJA_DEFINITIVA', 'EGRESADO'];
@@ -22,16 +24,29 @@ function edicion({ boleta, ...v }) {
   return Object.keys(domicilio).length ? { ...resto, domicilio } : resto;
 }
 
+// El alumno ve sus datos (sin el id interno) y edita su contacto con los valores actuales ya escritos.
+function MisDatos({ usuario }) {
+  const [alumno, setAlumno] = useState(null);
+  const { errores, ejecutar } = useAccion();
+  const cargar = () => ejecutar(async () => setAlumno(await api('GET', `/alumnos/${usuario.boleta}`)));
+  useEffect(() => { cargar(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useAlCambiar(cargar);
+  if (!alumno) return errores.length ? <Errores lineas={errores} /> : <Cargando />;
+  const { id, ...datos } = alumno; // eslint-disable-line no-unused-vars
+  const actuales = { correo: alumno.correo, telefono: alumno.telefono, ...alumno.domicilio };
+  return (
+    <>
+      <section className="bloque"><h2>Mis datos y situación</h2><Detalle datos={datos} /></section>
+      <Bloque key={JSON.stringify(actuales)} titulo="Actualizar contacto y domicilio" metodo="PUT" fijos={{ boleta: usuario.boleta }}
+        campos={CONTACTO.map((c) => ({ ...c, inicial: actuales[c.nombre] ?? '' }))} ruta={(v) => `/alumnos/${v.boleta}`} cuerpo={edicion} />
+    </>
+  );
+}
+
 export default [
   {
     id: 'mis-datos', titulo: 'Mis datos', roles: [ALUMNO], descripcion: 'Tu información personal, situación y domicilio.',
-    Pantalla: ({ usuario }) => (
-      <>
-        <Bloque titulo="Mis datos y situación" ruta={(v) => `/alumnos/${v.boleta}`} fijos={{ boleta: usuario.boleta }} auto />
-        <Bloque titulo="Actualizar contacto y domicilio" metodo="PUT" campos={CONTACTO} fijos={{ boleta: usuario.boleta }}
-          ruta={(v) => `/alumnos/${v.boleta}`} cuerpo={edicion} />
-      </>
-    ),
+    Pantalla: MisDatos,
   },
   {
     id: 'alumnos', titulo: 'Alumnos', roles: [ADMIN], descripcion: 'Busca, consulta y registra alumnos.',

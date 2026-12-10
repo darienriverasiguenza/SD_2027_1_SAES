@@ -55,10 +55,11 @@ export function Chip({ valor }) {
   const tono = Object.keys(TONOS).find((k) => TONOS[k].includes(v)) ?? 'neutro';
   return <span className={`chip ${tono}`}>{etiqueta(v.toLowerCase().replace(/_/g, ' '))}</span>;
 }
-const ES_ESTADO = /^(estado|estatus|situacion|situacionActual|resultado|estadoActa|decision)$/;
+const ES_ESTADO = /^(estado\w*|estatus|situacion\w*|resultado|decision)$/;
 const celda = (k, v) => (ES_ESTADO.test(k) && v != null && typeof v === 'string' ? <Chip valor={v} /> : textoCelda(k, v));
 
 // Catálogos para elegir en lugar de escribir ids. Se piden una vez y se comparten entre pantallas.
+// depende: campo del formulario que hace falta antes (p. ej. los grupos inscritos dependen de la boleta).
 const CATALOGOS = {
   grupo: {
     ruta: '/grupos', query: () => ({ periodo: PERIODO }),
@@ -66,58 +67,105 @@ const CATALOGOS = {
   },
   docente: { ruta: '/docentes', opcion: (d) => [d.idDocente, `${d.nombre} ${d.apellidos} · ${d.estatus}`, d] },
   materia: { ruta: '/materias', opcion: (m) => [m.clave, `${m.clave} · ${m.nombre}`, m] },
+  inscrito: {
+    ruta: '/inscripciones', depende: 'boleta', query: (c) => ({ boleta: c.boleta, periodo: PERIODO }), filtro: (i) => i.estado === 'ACTIVA',
+    opcion: (i) => [i.idGrupo, `${i.claveGrupo} · ${i.claveMateria} ${i.nombreMateria}`, i],
+  },
+  movimiento: { ruta: '/movimientos-academicos', opcion: (m) => [m.folio, `${m.folio} · ${etiqueta(m.tipo.toLowerCase())} · ${etiqueta(m.estado.toLowerCase())}`, m] },
+  bajaPendiente: {
+    ruta: '/movimientos-academicos', query: () => ({ tipo: 'BAJA', estado: 'PENDIENTE' }),
+    opcion: (m) => [m.folio, `${m.folio} · boleta ${m.boleta}`, m],
+  },
+  solicitud: {
+    ruta: '/solicitudes-correccion', query: () => ({ estado: 'PENDIENTE' }),
+    opcion: (x) => [x.id, `Solicitud ${x.id} · boleta ${x.boleta} · ${x.calificacionAnterior ?? '—'} → ${x.calificacionNueva}`, x],
+  },
+  evaluacion: {
+    ruta: '/evaluaciones', depende: 'idGrupo', query: (c) => ({ idGrupo: c.idGrupo, periodo: PERIODO }), filtro: (e) => e.estadoActa === 'CERRADA',
+    opcion: (e) => [e.idEvaluacion, `${e.nombre} (${e.ponderacion}%)`, e], vacio: 'Este grupo no tiene actas cerradas',
+  },
+  alumnoEvaluacion: {
+    ruta: (c) => `/evaluaciones/${c.idEvaluacion}/calificaciones`, depende: 'idEvaluacion',
+    opcion: (f) => [f.boleta, `${f.boleta} · ${f.nombreCompleto ?? ''} (actual: ${f.calificacion ?? '—'})`, f],
+  },
 };
+const NOMBRES_DEPENDE = { boleta: 'la boleta', idGrupo: 'el grupo', idEvaluacion: 'la evaluación' };
 const cache = {};
 // Para un docente, los grupos se limitan a los de su carga académica (promesa de Set de ids).
+// Se llama al iniciar sesión: borra lo que quedó de otra cuenta en esta pestaña.
 let gruposPermitidos = null;
-export function limitarGruposA(promesa) { gruposPermitidos = promesa; delete cache.grupo; }
-export function useCatalogo(tipo) {
+export function limitarGruposA(promesa) { gruposPermitidos = promesa; for (const k of Object.keys(cache)) delete cache[k]; }
+export function useCatalogo(tipo, contexto = {}) {
   const def = CATALOGOS[tipo];
-  const [estado, setEstado] = useState(() => (def ? cache[tipo]?.valor : null));
+  const dep = def?.depende ? contexto[def.depende] : undefined;
+  const clave = def?.depende ? `${tipo}|${dep ?? ''}` : tipo;
+  // La boleta se escribe dígito por dígito: no se consulta hasta que tiene los 10.
+  const falta = Boolean(def?.depende && (!dep || (def.depende === 'boleta' && !/^\d{10}$/.test(dep))));
+  const [estado, setEstado] = useState(() => (def ? cache[clave]?.valor : null));
   useEffect(() => {
-    if (!def) return undefined;
+    if (!def || falta) return undefined;
     let vivo = true;
-    cache[tipo] ??= {
-      promesa: Promise.all([api('GET', def.ruta, { query: def.query?.() }), tipo === 'grupo' ? gruposPermitidos : null])
-        .then(([l, ids]) => (ids ? l.filter((g) => ids.has(g.id)) : l).map(def.opcion)),
+    setEstado(cache[clave]?.valor);
+    const ruta = typeof def.ruta === 'function' ? def.ruta(contexto) : def.ruta;
+    cache[clave] ??= {
+      promesa: Promise.all([api('GET', ruta, { query: def.query?.(contexto) }), tipo === 'grupo' ? gruposPermitidos : null])
+        .then(([l, ids]) => (ids ? l.filter((g) => ids.has(g.id)) : l).filter(def.filtro ?? Boolean).map(def.opcion)),
     };
-    cache[tipo].promesa.then((v) => { cache[tipo].valor = v; if (vivo) setEstado(v); },
-      () => { delete cache[tipo]; if (vivo) setEstado(false); });
+    cache[clave].promesa.then((v) => { cache[clave].valor = v; if (vivo) setEstado(v); },
+      () => { delete cache[clave]; if (vivo) setEstado(false); });
     return () => { vivo = false; };
-  }, [tipo]); // eslint-disable-line react-hooks/exhaustive-deps
-  return estado; // undefined: cargando · false: no se pudo (se escribe a mano) · [[valor, texto, dato]]
+  }, [clave]); // eslint-disable-line react-hooks/exhaustive-deps
+  // null: falta el campo del que depende · undefined: cargando · false: no se pudo (se escribe a mano) · [[valor, texto, dato]]
+  return falta ? null : estado;
 }
 addEventListener(CAMBIO, () => { for (const k of Object.keys(cache)) delete cache[k]; });
 
-function CampoCatalogo({ campo, props, alElegir }) {
-  const opciones = useCatalogo(campo.tipo);
+function CampoCatalogo({ campo, props, alElegir, contexto, vacio }) {
+  const opciones = useCatalogo(campo.tipo, contexto);
+  const def = CATALOGOS[campo.tipo];
   if (opciones === false) return <input inputMode="numeric" placeholder={campo.ayuda ?? 'Escribe el id'} {...props} />;
+  const texto = opciones === null ? `Elige primero ${NOMBRES_DEPENDE[def.depende]}`
+    : !opciones ? 'Cargando…' : !opciones.length ? (def.vacio ?? 'No hay opciones') : vacio;
   return (
-    <select {...props} disabled={!opciones} onChange={(e) => { props.onChange(e); alElegir?.(opciones?.find(([v]) => String(v) === e.target.value)?.[2]); }}>
-      <option value="">{!opciones ? 'Cargando…' : campo.requerido ? 'Elige…' : 'Todos'}</option>
+    <select {...props} disabled={!opciones?.length} onChange={(e) => { props.onChange(e); alElegir?.(opciones?.find(([v]) => String(v) === e.target.value)?.[2]); }}>
+      <option value="">{texto}</option>
       {opciones?.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
     </select>
   );
 }
 
-// campos: [{ nombre, etiqueta?, tipo? (text|number|date|select|textarea|grupo|docente|materia), opciones?, requerido?, inicial?, ayuda? }]
-export function Formulario({ campos, boton, alEnviar, ocupado, secundario }) {
+// Mensajes del navegador en español (si no, salen en el idioma del navegador: "Please select an item…").
+function mensajeValidez(e) {
+  const c = e.target;
+  if (c.validity.valueMissing) c.setCustomValidity(c.tagName === 'SELECT' ? 'Elige una opción de la lista.' : 'Completa este campo.');
+}
+
+// campos: [{ nombre, etiqueta?, tipo? (text|number|date|select|textarea|<catálogo>), opciones?, requerido?, inicial?, ayuda? }]
+// fijos: valores que no se piden pero sirven a los catálogos (p. ej. la boleta del alumno).
+// esConsulta: en un filtro la opción vacía es "Todos"; en un formulario que guarda es "Elige…".
+export function Formulario({ campos, boton, alEnviar, ocupado, secundario, fijos = {}, esConsulta = false }) {
   const [valores, setValores] = useState(() => Object.fromEntries(campos.map((c) => [c.nombre, c.inicial ?? ''])));
-  const poner = (n, v) => setValores((x) => ({ ...x, [n]: v }));
+  // Cambiar un campo vacía los que dependen de él (otro grupo -> otra lista de evaluaciones).
+  const poner = (n, v) => setValores((x) => ({
+    ...x, [n]: v, ...Object.fromEntries(campos.filter((c) => CATALOGOS[c.tipo]?.depende === n).map((c) => [c.nombre, ''])),
+  }));
+  const contexto = { ...valores, ...fijos };
+  const vacio = (c) => (c.requerido || !esConsulta ? 'Elige…' : 'Todos');
   // Elegir un grupo llena la materia del formulario (si la pide), para no escribirla dos veces.
   const alElegirGrupo = (g) => { if (g && campos.some((c) => c.nombre === 'claveMateria')) poner('claveMateria', g.claveMateria); };
   return (
-    <form className="formulario" onSubmit={(e) => { e.preventDefault(); alEnviar(valores); }}>
+    <form className="formulario" onSubmit={(e) => { e.preventDefault(); alEnviar(valores); }}
+      onInvalidCapture={mensajeValidez} onInputCapture={(e) => e.target.setCustomValidity?.('')} onChangeCapture={(e) => e.target.setCustomValidity?.('')}>
       {campos.map((c) => {
         const props = { value: valores[c.nombre], required: c.requerido, onChange: (e) => poner(c.nombre, e.target.value) };
         return (
           <label key={c.nombre} className={c.tipo === 'textarea' ? 'ancho' : ''}>
             <span>{c.etiqueta ?? etiqueta(c.nombre)}{c.requerido && <b className="req" aria-hidden="true"> *</b>}</span>
             {c.tipo in CATALOGOS ? (
-              <CampoCatalogo campo={c} props={props} alElegir={c.tipo === 'grupo' ? alElegirGrupo : undefined} />
+              <CampoCatalogo campo={c} props={props} contexto={contexto} vacio={vacio(c)} alElegir={c.tipo === 'grupo' ? alElegirGrupo : undefined} />
             ) : c.tipo === 'select' ? (
               <select {...props}>
-                <option value="">{c.requerido ? 'Elige…' : 'Todos'}</option>
+                <option value="">{vacio(c)}</option>
                 {c.opciones.map((o) => <option key={o} value={o}>{etiqueta(o.toLowerCase().replace(/_/g, ' '))}</option>)}
               </select>
             ) : c.tipo === 'textarea' ? (
@@ -276,7 +324,7 @@ export function Bloque({ titulo, descripcion, campos = [], fijos = {}, metodo = 
     <>
       {descripcion && <p className="ayuda">{descripcion}</p>}
       {(visibles.length > 0 || !auto) && (
-        <Formulario campos={visibles} boton={boton ?? (esConsulta ? 'Consultar' : 'Guardar')} alEnviar={enviar} ocupado={ocupado}
+        <Formulario campos={visibles} fijos={fijos} esConsulta={esConsulta} boton={boton ?? (esConsulta ? 'Consultar' : 'Guardar')} alEnviar={enviar} ocupado={ocupado}
           secundario={esConsulta && datos != null && <button type="button" className="secundario" onClick={() => enviar(ultimo ?? {})}>Actualizar</button>} />
       )}
       {auto && visibles.length === 0 && <button className="secundario" onClick={() => enviar({})} disabled={ocupado}>Actualizar</button>}

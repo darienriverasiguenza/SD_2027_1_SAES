@@ -149,7 +149,7 @@ class DependenciasSimuladas:
         g = lambda id_, materia, clave, disp: {"id": id_, "claveMateria": materia, "claveGrupo": clave, "periodo": "2027-1", "cupoTotal": 30, "disponibles": disp}
         self.grupos = {
             1: g(1, "C101", "1CM1", 30),
-            2: g(2, "C102", "1CM1", 30),
+            2: g(2, "C102", "1CM5", 30),
             3: g(3, "C103", "1CM2", 30),   # traslapa con el grupo 1 (lunes 8:00)
             4: g(4, "C104", "1CM3", 0),    # sin cupo
             5: g(5, "C201", "2CM1", 30),   # requiere C101 aprobada
@@ -206,3 +206,50 @@ class DependenciasSimuladas:
             grupo["disponibles"] -= 1
         else:
             grupo["disponibles"] = min(grupo["cupoTotal"], grupo["disponibles"] + 1)
+
+
+# ---------------------------------------------------------------- Mixtas (GC-4 real, el resto simulado)
+class DependenciasMixtas(DependenciasSimuladas):
+    """Grupos, horarios y cupos reales de GC-4; alumno, periodo, historial y materias siguen simulados
+    (GC-7 y GC-10 no existen y GC-4 no guarda prerrequisitos).
+
+    Los grupos y horarios se leen por la API con el token del usuario (Alumno puede leer GC-4).
+    El cupo se ajusta invocando directo la Lambda de GC-4 con la identidad de servicio de GC-5:
+    solo quien tiene permiso IAM de invocarla puede usar ese client_id, por la API no se puede falsificar.
+    """
+
+    def __init__(self, url_base, token, funcion_cupo, client_id, scope, lambda_cliente=None):
+        super().__init__()
+        self.http = DependenciasHttp(url_base, token)
+        self.funcion_cupo, self.client_id, self.scope = funcion_cupo, client_id, scope
+        self._lambda = lambda_cliente
+
+    def grupo(self, id_grupo, periodo):
+        return self.http.grupo(id_grupo, periodo)
+
+    def sesiones(self, id_grupo, periodo):
+        return self.http.sesiones(id_grupo, periodo)
+
+    def ajustar_cupo(self, id_grupo, operacion):
+        if self._lambda is None:
+            import boto3
+            self._lambda = boto3.client("lambda")
+        evento = {
+            "version": "2.0", "routeKey": "PATCH /api/v1/grupos/{id}/cupo",
+            "rawPath": f"/api/v1/grupos/{id_grupo}/cupo", "pathParameters": {"id": str(id_grupo)},
+            "headers": {"content-type": "application/json"}, "isBase64Encoded": False,
+            "body": json.dumps({"operacion": operacion, "cantidad": 1}),
+            "requestContext": {"http": {"method": "PATCH"}, "authorizer": {"jwt": {"claims": {
+                "token_use": "access", "client_id": self.client_id, "scope": self.scope}}}},
+        }
+        try:
+            r = json.loads(self._lambda.invoke(FunctionName=self.funcion_cupo, Payload=json.dumps(evento))["Payload"].read())
+        except Exception as e:
+            raise DependenciaNoDisponible(f"Cupo de GC-4 no respondió: {e}", "PATCH /grupos/{id}/cupo")
+        status = r.get("statusCode") if isinstance(r, dict) else None
+        if status == 404:
+            raise GrupoNoEncontrado(id_grupo)
+        if status == 409:
+            raise SinCupo(id_grupo)
+        if status != 200:
+            raise DependenciaNoDisponible(f"Cupo de GC-4 respondió {status}.", "PATCH /grupos/{id}/cupo", status)

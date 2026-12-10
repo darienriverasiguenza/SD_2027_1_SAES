@@ -83,7 +83,9 @@ function Proceso({ boleta, tipo }) {
   }
 
   const seleccion = (oferta ?? []).filter((g) => elegidos.includes(g.id));
-  const enChoque = choques(seleccion);
+  // Lo ya inscrito también va en el horario, para ver el choque ahí y no solo en el mensaje.
+  const inscritas = (oferta ?? []).filter((g) => yaInscritos.includes(g.id));
+  const enChoque = choques([...inscritas, ...seleccion]);
   const creditos = seleccion.reduce((s, g) => s + Number(g.creditos ?? 0), 0);
   const alternar = (g) => setElegidos(elegidos.includes(g.id) ? elegidos.filter((x) => x !== g.id) : [...elegidos, g.id]);
   const porMateria = Object.entries(agrupar(oferta ?? []));
@@ -107,6 +109,7 @@ function Proceso({ boleta, tipo }) {
                 const bloqueado = lleno || inscrito || (otraElegida && !elegido);
                 return (
                   <button key={g.id} type="button" aria-pressed={elegido} disabled={bloqueado && !elegido}
+                    aria-label={`${g.nombreMateria}, grupo ${g.grupo}, ${g.horario || 'sin horario'}, ${inscrito ? 'ya inscrito' : lleno ? 'sin lugares' : `${g.disponibles} lugares`}`}
                     className={`grupo-tarjeta ${elegido ? 'elegido' : ''} ${elegido && enChoque.has(g.id) ? 'choque' : ''}`}
                     onClick={() => alternar(g)}>
                     <span className="marca" aria-hidden="true" />
@@ -129,11 +132,15 @@ function Proceso({ boleta, tipo }) {
 
       <aside className="columna-resumen">
         <h2>2. Revisa y confirma</h2>
+        {inscritas.length > 0 && <p className="ayuda">Tu horario ya incluye {inscritas.length} materia(s) inscrita(s).</p>}
         <div className="resumen-cifras">
           <div><strong>{ids?.length ?? 0}</strong><small>materias</small></div>
           <div><strong>{creditos}</strong><small>créditos</small></div>
         </div>
-        {oferta && <Horario grupos={seleccion.map((g) => ({ id: g.id, titulo: `${g.claveMateria} ${g.grupo}`, sesiones: g.sesiones }))} resaltar={enChoque} />}
+        {oferta && <Horario resaltar={enChoque} grupos={[
+          ...inscritas.map((g) => ({ id: g.id, titulo: `${g.claveMateria} ${g.grupo} (inscrita)`, sesiones: g.sesiones })),
+          ...seleccion.map((g) => ({ id: g.id, titulo: `${g.claveMateria} ${g.grupo}`, sesiones: g.sesiones })),
+        ]} />}
         {enChoque.size > 0 && <div className="aviso error">Hay grupos que se enciman en tu horario (marcados en rojo).</div>}
         {ids?.length > 0 && !validacion && <Cargando texto="Validando con Control Escolar…" />}
         {validacion && (

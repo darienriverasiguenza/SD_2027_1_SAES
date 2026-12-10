@@ -1,6 +1,7 @@
 """Punto único donde se decide QUÉ repositorio y QUÉ dependencias usar.
 
-- En AWS: RepositorioMySQL + DependenciasHttp (o simuladas si GC5_DEPENDENCIAS=simulado).
+- En AWS: RepositorioMySQL + DependenciasHttp (o simuladas si GC5_DEPENDENCIAS=simulado;
+  mixto = GC-4 real y lo demás simulado).
 - En pruebas y en el servidor local: se llama configurar(...) con las versiones en memoria.
 Los servicios nunca crean estas piezas por su cuenta; las piden aquí ("inyección de dependencias").
 """
@@ -50,4 +51,8 @@ def dependencias(event):
     if not base:
         raise DependenciaNoDisponible("No se conoce la URL de la API para llamar a los otros GC.")
     token = (event.get("headers") or {}).get("authorization")
+    if os.environ.get("GC5_DEPENDENCIAS") == "mixto":
+        from .dependencias import DependenciasMixtas
+        return DependenciasMixtas(base, token, os.environ["GC4_CUPO_FUNCION"],
+                                  os.environ["GC5_CLIENT_ID"], os.environ["GC5_CUPO_SCOPE"])
     return DependenciasHttp(base, token)  # una por petición (lleva el token)

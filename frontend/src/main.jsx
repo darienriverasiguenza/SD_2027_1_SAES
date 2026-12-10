@@ -18,6 +18,7 @@ Amplify.configure({
   },
 });
 I18n.putVocabularies(translations);
+I18n.putVocabulariesForLanguage('es', { 'Show password': 'Mostrar contraseña', 'Hide password': 'Ocultar contraseña' });
 I18n.setLanguage('es');
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>);

@@ -5,7 +5,6 @@ import MisInscripciones from './MisInscripciones.jsx';
 import { ADMIN, ALUMNO, BOLETA, DOCENTE, fijosAlumno } from './roles.js';
 
 const TIPOS = ['ALTA', 'CAMBIO', 'BAJA'];
-const ID = { nombre: 'id', etiqueta: 'Id del movimiento', tipo: 'number', requerido: true };
 
 export default [
   { id: 'inscripcion', titulo: 'Inscripción', roles: [ALUMNO, ADMIN], descripcion: 'Elige tus grupos, revisa tu horario y confirma.', Pantalla: (p) => <Inscripcion {...p} tipo="INSCRIPCION" /> },
@@ -19,11 +18,12 @@ export default [
           fijos={fijosAlumno(usuario, esAdmin)}
           campos={[BOLETA, { nombre: 'tipo', tipo: 'select', opciones: TIPOS, requerido: true },
             { nombre: 'idGrupo', etiqueta: 'Grupo nuevo (alta o cambio)', tipo: 'grupo' },
-            { nombre: 'idGrupoAnterior', etiqueta: 'Grupo actual (cambio o baja)', tipo: 'grupo' },
+            { nombre: 'idGrupoAnterior', etiqueta: 'Grupo actual (cambio o baja)', tipo: 'inscrito' },
             { nombre: 'tipoBaja', etiqueta: 'Tipo de baja', tipo: 'select', opciones: ['PARCIAL', 'TEMPORAL', 'DEFINITIVA'] },
             { nombre: 'motivo' }]}
           cuerpo={({ boleta, tipo, ...datos }) => ({ boleta, tipo, datos })} />
-        <Bloque titulo="Consultar un movimiento" ruta={(v) => `/movimientos-academicos/${v.id}`} query={() => null} campos={[ID]} />
+        <Bloque titulo="Consultar un movimiento" ruta={(v) => `/movimientos-academicos/${v.id}`} query={() => null}
+          campos={[{ nombre: 'id', etiqueta: 'Movimiento', tipo: 'movimiento', requerido: true }]} />
       </>
     ),
   },
@@ -35,7 +35,7 @@ export default [
           campos={[{ ...BOLETA, requerido: false }, { nombre: 'tipo', tipo: 'select', opciones: TIPOS },
             { nombre: 'estado', tipo: 'select', opciones: ['PENDIENTE', 'APLICADA', 'RECHAZADA'] }]} />
         <Bloque titulo="Autorizar o rechazar una baja" metodo="PATCH" ruta={(v) => `/movimientos-academicos/${v.id}/estado`}
-          campos={[ID, { nombre: 'decision', etiqueta: 'Decisión', tipo: 'select', opciones: ['AUTORIZADA', 'RECHAZADA'], requerido: true },
+          campos={[{ nombre: 'id', etiqueta: 'Baja pendiente', tipo: 'bajaPendiente', requerido: true }, { nombre: 'decision', etiqueta: 'Decisión', tipo: 'select', opciones: ['AUTORIZADA', 'RECHAZADA'], requerido: true },
             { nombre: 'observaciones' }]}
           cuerpo={({ id, ...resto }) => resto} />
       </>

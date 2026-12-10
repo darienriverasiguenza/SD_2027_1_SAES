@@ -28,6 +28,11 @@ import { etiqueta, textoCelda, convertir, leerSesiones, aplanarOferta } from './
 
 test('etiqueta y textoCelda', () => {
   assert.equal(etiqueta('claveMateria'), 'Clave materia');
+  assert.equal(etiqueta('situacionActual'), 'Situación actual');
+  assert.equal(etiqueta('numeroCuenta'), 'Número cuenta');
+  // Fecha sola: el mismo día que dice la BD, sin hora (antes salía 31/12/2004 6:00 p.m. en CDMX).
+  assert.equal(textoCelda('fechaNacimiento', '2005-01-01'), new Date(Date.UTC(2005, 0, 1)).toLocaleDateString('es-MX', { timeZone: 'UTC' }));
+  assert.ok(!textoCelda('fechaNacimiento', '2005-01-01').includes('2004'));
   assert.equal(textoCelda('x', null), '—');
   assert.equal(textoCelda('x', true), 'Sí');
   assert.equal(textoCelda('x', ['a', 'b']), 'a; b');

@@ -13,7 +13,7 @@ INSERT INTO materias (clave, nombre, creditos, descripcion) VALUES
   ('C201', 'Cálculo Avanzado', 7.5, 'Requiere Cálculo (C101).')
 ON DUPLICATE KEY UPDATE nombre = VALUES(nombre), creditos = VALUES(creditos), descripcion = VALUES(descripcion);
 
--- GC-4 no permite repetir clave de grupo en un periodo: el grupo 2 es 1CM5 (en la simulación de GC-5 es 1CM1).
+-- GC-4 no permite repetir clave de grupo en un periodo: el grupo 2 es 1CM5.
 -- El grupo 4 está lleno a propósito (sin cupo).
 INSERT IGNORE INTO grupos (id, clave_materia, clave_grupo, periodo, cupo_total, inscritos) VALUES
   (1, 'C101', '1CM1', '2027-1', 30, 0),

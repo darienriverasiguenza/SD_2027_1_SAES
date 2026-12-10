@@ -83,11 +83,15 @@ def test_baja_definitiva_rechazada_no_cambia_nada(entorno):
     assert r["estado"] == "RECHAZADA" and activas(repo) == [1, 2]
 
 
-def test_solo_admin_resuelve_y_consulta_bitacora(entorno):
+def test_solo_admin_resuelve_y_alumno_ve_solo_sus_movimientos(entorno):
     s, _ = llamar("resolver_movimiento", evento("PATCH", path={"id": "M-2027-1-000001"}, cuerpo={"decision": "RECHAZADA"}))
     assert s == 403
-    s, _ = llamar("consultar_movimientos", evento())
-    assert s == 403
+    inscribir([1])
+    mover("BAJA", {"tipoBaja": "DEFINITIVA", "motivo": "Cambio de ciudad"})
+    s, lista = llamar("consultar_movimientos", evento(query={"boleta": "2027630002"}))
+    assert s == 200 and lista and all(m["boleta"] == "2027630001" for m in lista)
+    s, lista = llamar("consultar_movimientos", evento(usuario="2027630002"))
+    assert s == 200 and lista == []
 
 
 def test_resolver_inexistente_es_404(entorno):
