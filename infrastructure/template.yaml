@@ -385,6 +385,197 @@ Resources:
             Path: "/api/v1/asignaciones/{id}"
             Method: PUT
   # --- GC-4 Oferta academica ---
+  Gc4CambiosTopic:
+    Type: AWS::SNS::Topic
+  Gc4CambiosDlq:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+  Gc4CambiosQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 60
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt Gc4CambiosDlq.Arn
+        maxReceiveCount: 5
+  Gc4CambiosQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref Gc4CambiosQueue
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: sns.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt Gc4CambiosQueue.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !Ref Gc4CambiosTopic
+  Gc4CambiosSubscription:
+    Type: AWS::SNS::Subscription
+    DependsOn: Gc4CambiosQueuePolicy
+    Properties:
+      Protocol: sqs
+      TopicArn: !Ref Gc4CambiosTopic
+      Endpoint: !GetAtt Gc4CambiosQueue.Arn
+      RawMessageDelivery: true
+  Gc4GruposCuposFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: java17
+      CodeUri: ../services/gc-4-oferta/
+      Handler: mx.ipn.saes.gc4.GruposCuposHandler
+      MemorySize: 1024
+      Timeout: 5
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: saes/db/*
+      Environment:
+        Variables:
+          DB_HOST_PARAMETER: /saes/db/host
+          DB_USER_PARAMETER: /saes/db/user
+          DB_PASSWORD_PARAMETER: /saes/db/password
+          GC4_LOCAL_JDBC_URL: ""
+          GC4_LOCAL_DB_USER: ""
+          GC4_LOCAL_DB_PASSWORD: ""
+          GC5_CLIENT_ID: ""
+          GC5_LECTURA_SCOPE: ""
+          GC5_CUPO_SCOPE: ""
+      Events:
+        RegistrarGrupo:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: /api/v1/grupos
+            Method: POST
+            PayloadFormatVersion: "2.0"
+        ConsultarGrupos:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: /api/v1/grupos
+            Method: GET
+            PayloadFormatVersion: "2.0"
+        ConsultarCupo:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: /api/v1/grupos/{id}/cupo
+            Method: GET
+            PayloadFormatVersion: "2.0"
+        AsignarCupo:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: /api/v1/grupos/{id}/cupo
+            Method: PUT
+            PayloadFormatVersion: "2.0"
+        AjustarCupo:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: /api/v1/grupos/{id}/cupo
+            Method: PATCH
+            PayloadFormatVersion: "2.0"
+  Gc4MateriasOfertaFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: java17
+      CodeUri: ../services/gc-4-oferta/
+      Handler: mx.ipn.saes.gc4.MateriasOfertaHandler
+      MemorySize: 1024
+      Timeout: 5
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: saes/db/*
+      Environment:
+        Variables:
+          DB_HOST_PARAMETER: /saes/db/host
+          DB_USER_PARAMETER: /saes/db/user
+          DB_PASSWORD_PARAMETER: /saes/db/pass
+          GC4_LOCAL_JDBC_URL: ""
+          GC4_LOCAL_DB_USER: ""
+          GC4_LOCAL_DB_PASSWORD: ""
+      Events:
+        RegistrarMateria:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: /api/v1/materias
+            Method: POST
+            PayloadFormatVersion: "2.0"
+        ConsultarMaterias:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: /api/v1/materias
+            Method: GET
+            PayloadFormatVersion: "2.0"
+        ConsultarMateria:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: /api/v1/materias/{clave}
+            Method: GET
+            PayloadFormatVersion: "2.0"
+        ConsultarOferta:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: /api/v1/oferta-academica
+            Method: GET
+            PayloadFormatVersion: "2.0"
+  Gc4HorariosFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: java17
+      CodeUri: ../services/gc-4-oferta/
+      Handler: mx.ipn.saes.gc4.HorariosHandler
+      MemorySize: 1024
+      Timeout: 30
+      Policies:
+        - SSMParameterReadPolicy:
+            ParameterName: saes/db/*
+        - Statement:
+            - Effect: Allow
+              Action: sns:Publish
+              Resource: !Ref Gc4CambiosTopic
+      Environment:
+        Variables:
+          DB_HOST_PARAMETER: /saes/db/host
+          DB_USER_PARAMETER: /saes/db/user
+          DB_PASSWORD_PARAMETER: /saes/db/pass
+          GC4_LOCAL_JDBC_URL: ""
+          GC4_LOCAL_DB_USER: ""
+          GC4_LOCAL_DB_PASSWORD: ""
+          GC4_TOPIC_ARN: !Ref Gc4CambiosTopic
+          GC5_CLIENT_ID: ""
+          GC5_LECTURA_SCOPE: ""
+      Events:
+        ConsultarHorarios:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: /api/v1/horarios
+            Method: GET
+            PayloadFormatVersion: "2.0"
+        AsignarHorario:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SaesApi
+            Path: /api/v1/grupos/{id}/horario
+            Method: PUT
+            PayloadFormatVersion: "2.0"
+        DespacharCambios:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 minute)
   # --- GC-5 Inscripciones ---
   # Una Lambda por endpoint. Todas comparten el mismo codigo (src/) y cambian solo el Handler.
   # GC5_DEPENDENCIAS: "simulado" mientras GC-2/4/7/10 no esten desplegados; "http" despues.
