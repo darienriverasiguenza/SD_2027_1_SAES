@@ -49,6 +49,13 @@ export default [
     Pantalla: MisDatos,
   },
   {
+    id: 'mis-avisos', titulo: 'Mis avisos', roles: [ALUMNO], descripcion: 'Inscripciones, movimientos y calificaciones publicadas (llegan por la cola SQS de GC-2).',
+    Pantalla: ({ usuario }) => (
+      <Bloque titulo="Avisos recientes" ruta={() => `/alumnos/${usuario.boleta}/avisos`} auto
+        columnas={[['fecha'], ['origen'], ['mensaje', 'Aviso']]} />
+    ),
+  },
+  {
     id: 'alumnos', titulo: 'Alumnos', roles: [ADMIN], descripcion: 'Busca, consulta y registra alumnos.',
     Pantalla: () => (
       <>

@@ -10,6 +10,8 @@ este código y cada una usa su propio handler (ver infrastructure/template.yaml,
   Gc2ActualizarAlumnoFunction       app.actualizar_alumno        PUT   /api/v1/alumnos/{boleta}
   Gc2ConsultarExpedienteFunction    app.consultar_expediente     GET   /api/v1/alumnos/{boleta}/expediente
   Gc2ActualizarSituacionFunction    app.actualizar_situacion     PATCH /api/v1/alumnos/{boleta}/situacion
+  Gc2ConsultarAvisosFunction        app.consultar_avisos         GET   /api/v1/alumnos/{boleta}/avisos
+  Gc2RecibirAvisosFunction          app.recibir_avisos           (cola SQS Gc2AvisosQueue, ver avisos.py)
 
 Cada handler:
   1. Revisa que el grupo de Cognito del usuario esté en el x-roles de su operación (si no, 403).
@@ -20,6 +22,7 @@ import logging
 from datetime import date, datetime
 
 import actualizar
+import avisos
 import buscar
 import consultar
 import expediente
@@ -60,6 +63,10 @@ def _consultar_expediente(evento, usuario, deps):
     return expediente.consultar_expediente(_boleta(evento), deps["repo"])
 
 
+def _consultar_avisos(evento, usuario, deps):
+    return avisos.consultar_avisos(_boleta(evento), usuario, deps["repo"])
+
+
 def _actualizar_situacion(evento, usuario, deps):
     return situacion.actualizar_situacion(_boleta(evento), leer_json(evento), usuario, deps["repo"], deps["cognito"])
 
@@ -73,6 +80,7 @@ OPERACIONES = {
     f"PUT {BASE}/{{boleta}}": ("actualizarAlumno", {ADMINISTRADOR, ALUMNO}, _actualizar_alumno),
     f"GET {BASE}/{{boleta}}/expediente": ("consultarExpediente", {ADMINISTRADOR}, _consultar_expediente),
     f"PATCH {BASE}/{{boleta}}/situacion": ("actualizarSituacion", {ADMINISTRADOR}, _actualizar_situacion),
+    f"GET {BASE}/{{boleta}}/avisos": ("consultarAvisos", {ADMINISTRADOR, ALUMNO}, _consultar_avisos),
 }
 
 
@@ -164,6 +172,15 @@ def consultar_expediente(evento, contexto=None):
 
 def actualizar_situacion(evento, contexto=None):
     return _atender(f"PATCH {BASE}/{{boleta}}/situacion", evento)
+
+
+def consultar_avisos(evento, contexto=None):
+    return _atender(f"GET {BASE}/{{boleta}}/avisos", evento)
+
+
+def recibir_avisos(evento, contexto=None):
+    """Lambda Gc2RecibirAvisosFunction: lee la cola SQS Gc2AvisosQueue (ver avisos.py)."""
+    return {"batchItemFailures": avisos.procesar(evento.get("Records", []), _repo_real())}
 
 
 def handler(evento, contexto=None):

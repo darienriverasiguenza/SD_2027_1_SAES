@@ -235,6 +235,82 @@ Resources:
               Resource: !GetAtt SaesUserPool.Arn
       Events:
         ActualizarSituacion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}/situacion", Method: PATCH } }
+
+  Gc2ConsultarAvisosFunction: # GET /alumnos/{boleta}/avisos
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-2-alumnos/
+      Handler: app.consultar_avisos
+      Environment: { Variables: { DB_NAME: gc2 } }
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+      Events:
+        ConsultarAvisos: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/alumnos/{boleta}/avisos", Method: GET } }
+
+  # Avisos del alumno por SQS: GC-5 y GC-6 publican en sus temas SNS y esta cola esta suscrita a los dos.
+  # Un mensaje que falla 5 veces pasa a la cola de errores (DLQ) y se guarda 14 dias para revisarlo.
+  Gc2AvisosDlq:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+  Gc2AvisosQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 180 # 6 veces el Timeout del consumidor, como recomienda AWS
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt Gc2AvisosDlq.Arn
+        maxReceiveCount: 5
+  Gc2AvisosQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref Gc2AvisosQueue]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: sns.amazonaws.com }
+            Action: sqs:SendMessage
+            Resource: !GetAtt Gc2AvisosQueue.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: [!Ref Gc5EventosTopic, !Ref Gc6EventosTopic]
+  Gc2AvisosDeGc5Subscription:
+    Type: AWS::SNS::Subscription
+    DependsOn: Gc2AvisosQueuePolicy
+    Properties:
+      Protocol: sqs
+      TopicArn: !Ref Gc5EventosTopic
+      Endpoint: !GetAtt Gc2AvisosQueue.Arn
+      RawMessageDelivery: true
+  Gc2AvisosDeGc6Subscription:
+    Type: AWS::SNS::Subscription
+    DependsOn: Gc2AvisosQueuePolicy
+    Properties:
+      Protocol: sqs
+      TopicArn: !Ref Gc6EventosTopic
+      Endpoint: !GetAtt Gc2AvisosQueue.Arn
+      RawMessageDelivery: true
+  Gc2RecibirAvisosFunction: # consumidor de la cola SQS Gc2AvisosQueue
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: python3.12
+      CodeUri: ../services/gc-2-alumnos/
+      Handler: app.recibir_avisos
+      Timeout: 30
+      Environment: { Variables: { DB_NAME: gc2 } }
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+      Events:
+        Avisos:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt Gc2AvisosQueue.Arn
+            BatchSize: 10
+            FunctionResponseTypes: [ReportBatchItemFailures] # solo se reintentan los mensajes que fallaron
   # --- GC-3 Gestion de docentes ---
       # --- GC-3 Gestion de docentes ---
 
@@ -283,6 +359,41 @@ Resources:
             ApiId: !Ref SaesApi
             Path: "/api/v1/docentes/{id}"
             Method: PUT
+
+  Gc3RecibirCambiosOfertaFunction: # consumidor de la cola SQS Gc4CambiosQueue (eventos de GC-4)
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GC-3 Avisa al docente cuando cambia el horario o el cupo de su grupo
+      Runtime: java21
+      MemorySize: 1024
+      Timeout: 30
+      CodeUri: ../services/gc-3-docentes/
+      Handler: mx.ipn.saes.gc3.handlers.RecibirCambiosOfertaHandler::handleRequest
+      Environment: { Variables: { DB_NAME: gc3 } }
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+      Events:
+        CambiosOferta:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt Gc4CambiosQueue.Arn
+            BatchSize: 10
+            FunctionResponseTypes: [ReportBatchItemFailures]
+
+  Gc3ConsultarAvisosDocenteFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Description: GC-3 Avisos del docente que inicio sesion
+      Runtime: java21
+      MemorySize: 1024
+      Timeout: 30
+      CodeUri: ../services/gc-3-docentes/
+      Handler: mx.ipn.saes.gc3.handlers.ConsultarAvisosDocenteHandler::handleRequest
+      Environment: { Variables: { DB_NAME: gc3 } }
+      Policies:
+        - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+      Events:
+        ConsultarAvisos: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/docentes/yo/avisos, Method: GET } }
 
   Gc3ConsultarCargaAcademicaFunction:
     Type: AWS::Serverless::Function
@@ -411,7 +522,7 @@ Resources:
     Properties:
       MessageRetentionPeriod: 1209600
       SqsManagedSseEnabled: true
-      VisibilityTimeout: 60
+      VisibilityTimeout: 180 # la lee GC-3 (Gc3RecibirCambiosOfertaFunction, Timeout 30)
       RedrivePolicy:
         deadLetterTargetArn: !GetAtt Gc4CambiosDlq.Arn
         maxReceiveCount: 5
@@ -597,13 +708,15 @@ Resources:
   # de servicio servicio-gc5 (no es un client_id de Cognito, asi que por la API nadie puede usarlo).
   # La URL de los otros GC se toma del evento (requestContext.domainName), como GC-6. No poner
   # ${SaesApi} en las variables: la API depende de estas Lambdas y se forma una dependencia circular.
+  Gc5EventosTopic: # inscripciones y movimientos; lo escucha GC-2 (Gc2AvisosQueue)
+    Type: AWS::SNS::Topic
   Gc5ConsultarElegibilidadFunction:
     Type: AWS::Serverless::Function
     Properties:
       Runtime: python3.12
       CodeUri: ../services/gc-5-inscripciones/src/
       Handler: handlers.consultar_elegibilidad.handler
-      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo } }
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo, GC5_TOPIC_ARN: !Ref Gc5EventosTopic } }
       Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
       Events:
         Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/inscripciones/elegibilidad, Method: GET } }
@@ -614,7 +727,7 @@ Resources:
       Runtime: python3.12
       CodeUri: ../services/gc-5-inscripciones/src/
       Handler: handlers.validar_seleccion.handler
-      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo } }
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo, GC5_TOPIC_ARN: !Ref Gc5EventosTopic } }
       Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
       Events:
         Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/inscripciones/validacion, Method: POST } }
@@ -625,10 +738,11 @@ Resources:
       Runtime: python3.12
       CodeUri: ../services/gc-5-inscripciones/src/
       Handler: handlers.realizar_inscripcion.handler
-      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo } }
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo, GC5_TOPIC_ARN: !Ref Gc5EventosTopic } }
       Policies:
         - SSMParameterReadPolicy: { ParameterName: saes/db/* }
         - LambdaInvokePolicy: { FunctionName: !Ref Gc4GruposCuposFunction } # descontar/devolver cupo en GC-4
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt Gc5EventosTopic.TopicName } # eventos para GC-2
       Events:
         Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/inscripciones, Method: POST } }
 
@@ -638,7 +752,7 @@ Resources:
       Runtime: python3.12
       CodeUri: ../services/gc-5-inscripciones/src/
       Handler: handlers.consultar_inscripciones.handler
-      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo } }
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo, GC5_TOPIC_ARN: !Ref Gc5EventosTopic } }
       Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
       Events:
         Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/inscripciones, Method: GET } }
@@ -649,7 +763,7 @@ Resources:
       Runtime: python3.12
       CodeUri: ../services/gc-5-inscripciones/src/
       Handler: handlers.consultar_inscripcion.handler
-      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo } }
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo, GC5_TOPIC_ARN: !Ref Gc5EventosTopic } }
       Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
       Events:
         Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/inscripciones/{id}", Method: GET } }
@@ -660,10 +774,11 @@ Resources:
       Runtime: python3.12
       CodeUri: ../services/gc-5-inscripciones/src/
       Handler: handlers.realizar_reinscripcion.handler
-      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo } }
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo, GC5_TOPIC_ARN: !Ref Gc5EventosTopic } }
       Policies:
         - SSMParameterReadPolicy: { ParameterName: saes/db/* }
         - LambdaInvokePolicy: { FunctionName: !Ref Gc4GruposCuposFunction } # descontar/devolver cupo en GC-4
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt Gc5EventosTopic.TopicName } # eventos para GC-2
       Events:
         Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/reinscripciones, Method: POST } }
 
@@ -673,7 +788,7 @@ Resources:
       Runtime: python3.12
       CodeUri: ../services/gc-5-inscripciones/src/
       Handler: handlers.descargar_comprobante.handler
-      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo } }
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo, GC5_TOPIC_ARN: !Ref Gc5EventosTopic } }
       Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
       Events:
         Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/reinscripciones/{id}/comprobante", Method: GET } }
@@ -684,10 +799,11 @@ Resources:
       Runtime: python3.12
       CodeUri: ../services/gc-5-inscripciones/src/
       Handler: handlers.registrar_movimiento.handler
-      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo } }
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo, GC5_TOPIC_ARN: !Ref Gc5EventosTopic } }
       Policies:
         - SSMParameterReadPolicy: { ParameterName: saes/db/* }
         - LambdaInvokePolicy: { FunctionName: !Ref Gc4GruposCuposFunction } # descontar/devolver cupo en GC-4
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt Gc5EventosTopic.TopicName } # eventos para GC-2
       Events:
         Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/movimientos-academicos, Method: POST } }
 
@@ -697,7 +813,7 @@ Resources:
       Runtime: python3.12
       CodeUri: ../services/gc-5-inscripciones/src/
       Handler: handlers.consultar_movimientos.handler
-      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo } }
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo, GC5_TOPIC_ARN: !Ref Gc5EventosTopic } }
       Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
       Events:
         Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/movimientos-academicos, Method: GET } }
@@ -708,7 +824,7 @@ Resources:
       Runtime: python3.12
       CodeUri: ../services/gc-5-inscripciones/src/
       Handler: handlers.consultar_movimiento.handler
-      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo } }
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo, GC5_TOPIC_ARN: !Ref Gc5EventosTopic } }
       Policies: [{ SSMParameterReadPolicy: { ParameterName: saes/db/* } }]
       Events:
         Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/movimientos-academicos/{id}", Method: GET } }
@@ -719,10 +835,11 @@ Resources:
       Runtime: python3.12
       CodeUri: ../services/gc-5-inscripciones/src/
       Handler: handlers.resolver_movimiento.handler
-      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo } }
+      Environment: { Variables: { DB_NAME: gc5, GC5_DEPENDENCIAS: mixto, GC4_CUPO_FUNCION: !Ref Gc4GruposCuposFunction, GC5_CLIENT_ID: servicio-gc5, GC5_CUPO_SCOPE: saes/gc4.cupo, GC5_TOPIC_ARN: !Ref Gc5EventosTopic } }
       Policies:
         - SSMParameterReadPolicy: { ParameterName: saes/db/* }
         - LambdaInvokePolicy: { FunctionName: !Ref Gc4GruposCuposFunction } # descontar/devolver cupo en GC-4
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt Gc5EventosTopic.TopicName } # eventos para GC-2
       Events:
         Api: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/movimientos-academicos/{id}/estado", Method: PATCH } }
 
@@ -765,6 +882,8 @@ Resources:
         ConsultarSolicitudesCorreccion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/solicitudes-correccion, Method: GET } }
         ResolverCorreccion: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/solicitudes-correccion/{id}", Method: PATCH } }
 
+  Gc6EventosTopic: # calificaciones publicadas; lo escucha GC-2 (Gc2AvisosQueue)
+    Type: AWS::SNS::Topic
   Gc6ResultadosFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -774,8 +893,10 @@ Resources:
       Environment:
         Variables:
           DB_NAME: gc6
+          GC6_TOPIC_ARN: !Ref Gc6EventosTopic
       Policies:
         - SSMParameterReadPolicy: { ParameterName: saes/db/* }
+        - SNSPublishMessagePolicy: { TopicName: !GetAtt Gc6EventosTopic.TopicName } # resultados publicados, para GC-2
       Events:
         Consolidar: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: /api/v1/consolidaciones, Method: POST } }
         PublicarResultados: { Type: HttpApi, Properties: { ApiId: !Ref SaesApi, Path: "/api/v1/consolidaciones/{id}/publicacion", Method: PATCH } }

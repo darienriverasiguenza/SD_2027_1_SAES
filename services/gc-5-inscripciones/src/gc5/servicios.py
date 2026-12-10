@@ -5,7 +5,7 @@ lanzar ErrorApi con el código del contrato.
 """
 from dataclasses import dataclass
 
-from . import reglas
+from . import eventos, reglas
 from .dependencias import GrupoNoEncontrado, SinCupo, ahora
 from .http import ErrorApi
 from .seguridad import ADMINISTRADOR, ALUMNO, DOCENTE
@@ -156,6 +156,10 @@ def realizar_carga(repo, deps, boleta, periodo, ids_grupo, tipo):
     except Exception:
         devolver_cupos(deps, apartados)  # la BD falló: soltar los lugares apartados en GC-4
         raise
+    eventos.publicar("INSCRIPCION_REALIZADA" if tipo == "INSCRIPCION" else "REINSCRIPCION_REALIZADA",
+                     boleta=boleta, periodo=periodo, folio=folio,
+                     materias=[{"idGrupo": g["id"], "claveGrupo": g["claveGrupo"], "claveMateria": g["claveMateria"],
+                                "nombreMateria": g["nombreMateria"]} for g in grupos])
     return {"folio": folio, "estado": "CONFIRMADA"}
 
 
@@ -208,6 +212,7 @@ def registrar_movimiento(repo, deps, usuario, boleta, tipo, datos):
                              "mensaje": f"Ya existe la solicitud {duplicada['folio']} pendiente de resolver."}])
         detalle = [{"campoModificado": "estado", "valorAnterior": None, "valorNuevo": "PENDIENTE"}]
         folio = repo.crear_movimiento({**mov, "estado": "PENDIENTE", "accion": "SOLICITUD"}, detalle)
+        eventos.publicar("MOVIMIENTO_REGISTRADO", boleta=boleta, folio=folio, tipoMovimiento=tipo, estado="PENDIENTE")
         return {"folio": folio, "estado": "PENDIENTE"}
 
     # ALTA o CAMBIO: se aplican de inmediato
@@ -238,6 +243,7 @@ def registrar_movimiento(repo, deps, usuario, boleta, tipo, datos):
         raise
     if anterior:
         devolver_cupos(deps, [anterior["idGrupo"]])
+    eventos.publicar("MOVIMIENTO_REGISTRADO", boleta=boleta, folio=folio, tipoMovimiento=tipo, estado="APLICADA")
     return {"folio": folio, "estado": "APLICADA"}
 
 
@@ -265,6 +271,7 @@ def resolver_movimiento(repo, deps, usuario, folio, decision, observaciones):
     # Primero se guarda la baja y después se devuelve el cupo: si GC-4 falla, el lugar queda
     # "perdido" (se corrige a mano), pero nunca hay dos alumnos en el mismo lugar.
     devolver_cupos(deps, [i["idGrupo"] for i in bajas])
+    eventos.publicar("MOVIMIENTO_RESUELTO", boleta=mov["boleta"], folio=folio, tipoMovimiento=mov["tipo"], estado=nuevo_estado)
     return {"folio": folio, "estado": nuevo_estado}
 
 

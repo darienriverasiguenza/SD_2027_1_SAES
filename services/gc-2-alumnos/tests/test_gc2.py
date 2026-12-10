@@ -214,6 +214,7 @@ class TestUnaLambdaPorEndpoint(BaseGc2):
         "actualizar_alumno": "PUT /api/v1/alumnos/{boleta}",
         "consultar_expediente": "GET /api/v1/alumnos/{boleta}/expediente",
         "actualizar_situacion": "PATCH /api/v1/alumnos/{boleta}/situacion",
+        "consultar_avisos": "GET /api/v1/alumnos/{boleta}/avisos",
     }
 
     def test_hay_un_handler_por_cada_ruta_del_contrato(self):

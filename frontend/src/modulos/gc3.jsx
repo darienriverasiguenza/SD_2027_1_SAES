@@ -42,6 +42,12 @@ export default [
     ),
   },
   {
+    id: 'mis-avisos-docente', titulo: 'Mis avisos', roles: [ROL_DOCENTE], descripcion: 'Cambios de horario o cupo en tus grupos (llegan de GC-4 por la cola SQS).',
+    Pantalla: () => (
+      <Bloque titulo="Avisos recientes" ruta={() => '/docentes/yo/avisos'} auto columnas={[['fecha'], ['mensaje', 'Aviso']]} />
+    ),
+  },
+  {
     id: 'docentes', titulo: 'Docentes', roles: [ADMIN], descripcion: 'Plantilla docente, sus datos y su carga académica.',
     Pantalla: () => (
       <>
