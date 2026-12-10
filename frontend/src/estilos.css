@@ -20,11 +20,18 @@ h2 { font-size: 1rem; font-weight: 600; margin: 1.5rem 0 .75rem; }
 :focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
 
 /* Login */
-[data-amplify-authenticator] { min-height: 100vh; background: #f1f2f4; }
-[data-amplify-authenticator] [data-amplify-container] { border-top: 4px solid var(--guinda); box-shadow: var(--sombra-alta); }
-.login-cabeza { text-align: center; padding: 1.5rem 0 1rem; color: var(--texto); }
-.login-cabeza .logo { font-size: 2rem; font-weight: 700; letter-spacing: .12em; color: var(--guinda); }
-.login-cabeza p { margin: 0; color: var(--tenue); }
+/* Fondo guinda para que la tarjeta blanca del login resalte. */
+[data-amplify-authenticator] {
+  --amplify-components-button-primary-background-color: #6b1d3a; --amplify-components-button-primary-hover-background-color: #561730;
+  --amplify-components-button-primary-active-background-color: #3d0f22; --amplify-components-button-primary-focus-background-color: #561730;
+  --amplify-components-button-link-color: #6b1d3a; --amplify-components-button-link-hover-color: #3d0f22; --amplify-components-button-link-hover-background-color: #f6e9ee;
+  --amplify-components-fieldcontrol-focus-border-color: #6b1d3a; --amplify-components-fieldcontrol-focus-box-shadow: 0 0 0 2px #c27b96;
+}
+[data-amplify-authenticator] { min-height: 100vh; background: linear-gradient(160deg, #3d0f22 0%, #6b1d3a 55%, #8a2a4d 100%); }
+[data-amplify-authenticator] [data-amplify-container] { border-top: 4px solid #c9a227; box-shadow: 0 12px 40px rgba(0, 0, 0, .35); border-radius: 8px; overflow: hidden; }
+.login-cabeza { text-align: center; padding: 1.5rem 0 1rem; color: #fff; }
+.login-cabeza .logo { font-size: 2rem; font-weight: 700; letter-spacing: .12em; color: #fff; }
+.login-cabeza p { margin: 0; color: #f0dbe3; }
 
 /* Encabezado */
 .barra { position: sticky; top: 0; z-index: 20; display: flex; gap: 1rem; align-items: center; padding: .6rem 1.25rem;
